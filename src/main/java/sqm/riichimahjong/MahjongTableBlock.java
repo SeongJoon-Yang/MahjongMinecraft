@@ -41,12 +41,18 @@ public class MahjongTableBlock extends Block {
             }
             final MahjongGame finalGame = game;
 
-            // 관전자 시점 어떻게 할거야 일단 0으로 해놔?
+            // 관전자 시점 만들기 전까지 입장 거부 처리
             int seat = finalGame.assignSeat(player.getUUID());
-            final int finalSeat = seat < 0 ? 0 : seat; // -1로 할지 0으로 할지 고민해보기
+            final int finalSeat = seat; // seat < 0 ? 0 : seat; // -1로 할지 0으로 할지 고민해보기
+
+            if(finalSeat < 0){
+                player.sendSystemMessage(Component.literal("게임 진행 중이라 자리에 앉을 수 없습니다!"));
+                return InteractionResult.SUCCESS;
+            }
+
             finalGame.switchToSeat(finalSeat);
 
-            if(seat >= 0) finalGame.setSeatAway(seat, false);
+            finalGame.setSeatAway(seat, false);
             RiichiMahjong.LOGGER.info("seatAway : {}",game.getSeatAway());
 
             List<Tile> playerHand = game.getHand();
