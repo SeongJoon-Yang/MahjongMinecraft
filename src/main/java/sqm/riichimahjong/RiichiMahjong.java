@@ -704,6 +704,7 @@ public class RiichiMahjong implements ModInitializer {
 							RiichiMahjong.LOGGER.info("call has passed!");
 							RiichiMahjong.LOGGER.info("serverTick(now) : {}", now);
 							RiichiMahjong.LOGGER.info("seat : {}", i);
+							if(game.getSeatAway()[i]) game.setAutoPlay(i,true);
 							timeOverSeat = i;
 						}
 					}

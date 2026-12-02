@@ -7,6 +7,7 @@ import java.util.*;
 
 public class MahjongGame {
     public static long serverTick = 0;
+    private long allAwaySince = -1;
 
     private final List<Tile>[] hands = new List[4];
     private final List<Tile>[] discardedBySeat = new List[4];
@@ -27,6 +28,7 @@ public class MahjongGame {
     private static final long BANK_TICKS = 20 * 20L;
     private long[] bankLeft = new long[4];
     private long[] deadlineBySeat = new long[]{-1, -1, -1, -1};
+    private boolean[] autoPlay = new boolean[]{false, false, false, false};
 
     private final Map<UUID, Integer> seatAssignment = new HashMap<>();
     // true : 나감, false : 안나감
@@ -235,7 +237,9 @@ public class MahjongGame {
         winningTile = drawn;
 
         tempFuritenBySeat[seat] = false;
-        if(isSeatAssigned(seat)) deadlineBySeat[seat] = serverTick + BASE_TURN_TICKS + bankLeft[seat];
+        if(isSeatAssigned(seat)) {
+            deadlineBySeat[seat] = newDeadline(seat);
+        }
 
         RiichiMahjong.LOGGER.info("drawTile : {}, isRed : {}",drawn.getDisplayName(),drawn.isRed());
         RiichiMahjong.LOGGER.info("fill seat={} tick={} deadline={} bank={}", seat, serverTick, deadlineBySeat[seat], bankLeft[seat]);
@@ -1430,6 +1434,8 @@ public class MahjongGame {
 
         if(deadWall.isEmpty()) return;
 
+        settleTime(seat);
+
         selfCallPassed = false;
         justDrew = true;
 
@@ -1442,7 +1448,9 @@ public class MahjongGame {
         winningTile = drawn;
         isRinshan = true;
         turnOrder = seat;
-        if(isSeatAssigned(seat)) deadlineBySeat[seat] = serverTick + BASE_TURN_TICKS + bankLeft[seat];
+        if(isSeatAssigned(seat)) {
+            deadlineBySeat[seat] = newDeadline(seat);
+        }
         RiichiMahjong.LOGGER.info("fill seat={} tick={} deadline={} bank={}", seat, serverTick, deadlineBySeat[seat], bankLeft[seat]);
     }
 
@@ -2032,7 +2040,7 @@ public class MahjongGame {
             if(seat == lastDiscarderSeat || !hasAnyCall(seat)) callChoices[seat] = CallChoice.NONE;
             else if(isSeatAssigned(seat)){
                 callChoices[seat] = CallChoice.PENDING;
-                deadlineBySeat[seat] = serverTick + BASE_TURN_TICKS + bankLeft[seat];
+                deadlineBySeat[seat] = newDeadline(seat);
             }
             else callChoices[seat] = CallChoice.PASS;
         }
@@ -2552,6 +2560,7 @@ public class MahjongGame {
 
     private void settleTime(int seat){
         if(deadlineBySeat[seat] == -1) return;
+        if(autoPlay[seat]) return;
         RiichiMahjong.LOGGER.info("seat : {}",seat);
         long remaining = deadlineBySeat[seat] - serverTick;
         RiichiMahjong.LOGGER.info("tick : {}, deadline : {}, remaining : {}",serverTick, deadlineBySeat[seat], remaining);
@@ -2559,6 +2568,25 @@ public class MahjongGame {
         bankLeft[seat] = Math.max(0, Math.min(bankLeft[seat],remaining));
         RiichiMahjong.LOGGER.info("bankLeft(after) : {}",bankLeft[seat]);
         deadlineBySeat[seat] = -1;
+    }
+
+    private void refillDeadlines(){
+        if(state != GameState.PLAYING || gameEnd) return;
+        if (hasPendingCall()) {
+            for(int i=0;i<4;i++){
+                if(callChoices[i] == CallChoice.PENDING && deadlineBySeat[i] == -1){
+                    deadlineBySeat[i] = newDeadline(i);
+                }
+            }
+        } else {
+            if(isSeatAssigned(turnOrder) && deadlineBySeat[turnOrder] == -1){
+                deadlineBySeat[turnOrder] = newDeadline(turnOrder);
+            }
+        }
+    }
+
+    private long newDeadline(int seat){
+        return autoPlay[seat] ? serverTick : serverTick + bankLeft[seat] + BASE_TURN_TICKS;
     }
 
     public long[] getTurnDeadline(){
@@ -2592,6 +2620,13 @@ public class MahjongGame {
     public boolean isRiichi(int seat) { return isRiichiBySeat[seat]; }
 
     public boolean isTsumo() { return isTsumo; }
+
+    public boolean isAllAway() {
+        for(int i=0;i<4;i++){
+            if(isSeatAssigned(i) && !seatAway[i]) return false;
+        }
+        return true;
+    }
 
     public int getTurnOrder() { return turnOrder; }
 
@@ -2663,6 +2698,8 @@ public class MahjongGame {
 
     public long[] getBankLeft() { return bankLeft; }
 
+    public boolean[] getAutoPlay() { return autoPlay; }
+
     public void setHandMakeUp(boolean handMakeUp) { this.handMakeUp = handMakeUp; }
 
 //    public void resetToPerspective(int seat){
@@ -2699,9 +2736,31 @@ public class MahjongGame {
 
     public void setCallNextRound(int seat) { this.callNextRound[seat] = true; }
 
-    public void setSeatAway(int seat, boolean away) { this.seatAway[seat] = away; }
+    public void setSeatAway(int seat, boolean away) {
+        boolean wasAllAway = isAllAway();
+        seatAway[seat] = away;
+        if (!away) autoPlay[seat] = false;
+        boolean nowAllAway = isAllAway();
+
+        if (!wasAllAway && nowAllAway) {
+            allAwaySince = serverTick;
+        } else if (wasAllAway && !nowAllAway) {
+            if (allAwaySince >= 0) {
+                long shift = serverTick - allAwaySince;
+                for (int i = 0; i < 4; i++) {
+                    if (deadlineBySeat[i] == -1) continue;
+                    if (deadlineBySeat[i] != -1) deadlineBySeat[i] = autoPlay[i] ? serverTick : deadlineBySeat[i] + shift;
+                }
+            } else {
+                refillDeadlines();
+            }
+            allAwaySince = -1;
+        }
+    }
 
     public void setDeadlineBySeat(int seat, long deadline) { this.deadlineBySeat[seat] = deadline; }
+
+    public void setAutoPlay(int seat, boolean away) { this.autoPlay[seat] = away; }
 
     public boolean declareKyuushuKyuuhai(int seat){
         if(!canDeclareKyuushu(seat)) return false;

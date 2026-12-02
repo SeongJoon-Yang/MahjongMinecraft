@@ -54,6 +54,7 @@ public class MahjongTableBlock extends Block {
 
             finalGame.setSeatAway(seat, false);
             RiichiMahjong.LOGGER.info("seatAway : {}",game.getSeatAway());
+            finalGame.setAutoPlay(seat, false);
 
             List<Tile> playerHand = game.getHand();
             List<Tile> discardedTiles = game.getDiscarded();
