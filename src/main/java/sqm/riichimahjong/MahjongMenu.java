@@ -3,6 +3,7 @@ package sqm.riichimahjong;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -492,6 +493,13 @@ public class MahjongMenu extends AbstractContainerMenu {
             if(game.releaseSeat(player.getUUID())) {   // 대기 상태에서만 true
                 data.setDirty();
                 LobbySync.broadcast(level, tablePos, game);
+            }
+            // 귀찮아 나중에 관전자 추가할 때 0 말고 다른 거로 바꿔
+            // 지금은 어차피 관전자 못 들어오게 막아놨어
+            int paramSeat = seat != null ? seat : 0;
+            if(game.canProceedToNextRound(paramSeat)){
+                MinecraftServer server = level.getServer();
+                RiichiMahjong.proceesNextRound(server,data,tablePos,game,paramSeat);
             }
         }
     }

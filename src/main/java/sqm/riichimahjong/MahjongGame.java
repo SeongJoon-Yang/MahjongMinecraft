@@ -2654,6 +2654,16 @@ public class MahjongGame {
 
     public boolean canProceedToNextRound() { return gameEnd && !matchOver; }
 
+    // 마작 탁자를 나갈 때 사용하는 용도
+    public boolean canProceedToNextRound(int seat){
+        if (!gameEnd || matchOver) return false;
+        if (isAllAway()) return false;                    // 아무도 없으면 넘어가지 않고 멈춤
+        for (int i = 0; i < 4; i++) {
+            if (isSeatAssigned(i) && seat != i && !seatAway[i] && !callNextRound[i]) return false;
+        }
+        return true;
+    }
+
     public int getDealerSeat() { return dealerSeat; }
 
     public int getHonbaCount() { return honbaCount; }
@@ -2744,12 +2754,14 @@ public class MahjongGame {
 
         if (!wasAllAway && nowAllAway) {
             allAwaySince = serverTick;
+            RiichiMahjong.LOGGER.info("allAway start tick={}", serverTick);
         } else if (wasAllAway && !nowAllAway) {
             if (allAwaySince >= 0) {
                 long shift = serverTick - allAwaySince;
                 for (int i = 0; i < 4; i++) {
                     if (deadlineBySeat[i] == -1) continue;
-                    if (deadlineBySeat[i] != -1) deadlineBySeat[i] = autoPlay[i] ? serverTick : deadlineBySeat[i] + shift;
+                    deadlineBySeat[i] = autoPlay[i] ? serverTick : deadlineBySeat[i] + shift;
+                    RiichiMahjong.LOGGER.info("allAway end shift={} deadlines={}", shift, Arrays.toString(deadlineBySeat));
                 }
             } else {
                 refillDeadlines();

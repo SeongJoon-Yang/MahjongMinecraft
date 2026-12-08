@@ -628,6 +628,14 @@ public class RiichiMahjong implements ModInitializer {
 		}
 	}
 
+	protected static void proceesNextRound(MinecraftServer server, MahjongSavedData data, BlockPos pos, MahjongGame game, int seat){
+		game.nextRound();
+		advanceDummyTurns(game, seat, true);
+
+		data.setDirty();
+		sendGameUpdateToAll(server,pos,game);
+	}
+
 	private static void advanceDummyTurns(MahjongGame game, int humanSeat, boolean dealTile){
 		boolean skipDraw = dealTile;
 
@@ -695,6 +703,8 @@ public class RiichiMahjong implements ModInitializer {
 				}
 				if (!line) continue;
 
+				boolean[] seatAway = game.getSeatAway();
+
 				if (game.hasPendingCall()) {
 					CallChoice[] callChoices = game.getCallChoices();
 					int timeOverSeat = -1;
@@ -704,7 +714,7 @@ public class RiichiMahjong implements ModInitializer {
 							RiichiMahjong.LOGGER.info("call has passed!");
 							RiichiMahjong.LOGGER.info("serverTick(now) : {}", now);
 							RiichiMahjong.LOGGER.info("seat : {}", i);
-							if(game.getSeatAway()[i]) game.setAutoPlay(i,true);
+							if(seatAway[i]) game.setAutoPlay(i,true);
 							timeOverSeat = i;
 						}
 					}
@@ -731,6 +741,7 @@ public class RiichiMahjong implements ModInitializer {
 							tryDiscard--;
 						}
 						game.setDeadlineBySeat(turnSeat, -1);
+						if (seatAway[turnSeat]) game.setAutoPlay(turnSeat, true);
 						RiichiMahjong.LOGGER.info("tile has discarded!");
 						RiichiMahjong.LOGGER.info("serverTick(now) : {}", now);
 						RiichiMahjong.LOGGER.info("seat : {}", turnSeat);
