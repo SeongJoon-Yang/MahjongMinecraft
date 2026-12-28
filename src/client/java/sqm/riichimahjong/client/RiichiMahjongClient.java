@@ -131,6 +131,11 @@ public class RiichiMahjongClient implements ClientModInitializer {
 				bankLeft[i] = buf.readLong();
 			}
 
+			long[] deadline = new long[4];
+			for(int i=0;i<4;i++){
+				deadline[i] = buf.readLong();
+			}
+
 			client.execute(()->{
 				if(client.player.containerMenu instanceof MahjongMenu mahjongMenu){
 					mahjongMenu.setGameState(state);
@@ -139,7 +144,7 @@ public class RiichiMahjongClient implements ClientModInitializer {
 					mahjongMenu.setAllDiscarded(allDiscarded);
 					mahjongMenu.updateMelds(newMelds, newMeldTypes);
 					mahjongMenu.updateRiichi(isRiichi, riichiDiscardIndexBySeat);
-					mahjongMenu.setBankLeft(bankLeft);
+					mahjongMenu.setTimeLeft(bankLeft, deadline);
 					mahjongMenu.updateWallSize(wallSize);
 					mahjongMenu.updateRoundWind(roundWind);
 					mahjongMenu.setFuriten(isFuriten);

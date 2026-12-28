@@ -178,6 +178,11 @@ public class MahjongTableBlock extends Block {
                         buf.writeLong(bankLeft[i]);
                     }
 
+                    long[] deadline = finalGame.getTurnDeadline();
+                    for(int i=0;i<4;i++){
+                        buf.writeLong(Math.max(-1, deadline[i] - MahjongGame.serverTick));
+                    }
+
                     boolean winGameEnd = finalGame.isGameEnd() && finalGame.isWin();
                     buf.writeBoolean(winGameEnd);
                     if(winGameEnd){

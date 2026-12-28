@@ -530,6 +530,11 @@ public class RiichiMahjong implements ModInitializer {
 			responseBuf.writeLong(bankLeft[i]);
 		}
 
+		long[] deadline = game.getTurnDeadline();
+		for(int i=0;i<4;i++){
+			responseBuf.writeLong(Math.max(-1, deadline[i] - MahjongGame.serverTick));
+		}
+
 		ServerPlayNetworking.send(player, ModPackets.UPDATE_HAND_PACKET, responseBuf);
 	}
 

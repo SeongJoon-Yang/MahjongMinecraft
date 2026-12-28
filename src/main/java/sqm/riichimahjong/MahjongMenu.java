@@ -36,6 +36,8 @@ public class MahjongMenu extends AbstractContainerMenu {
     private boolean[] isRiichi = new boolean[4];
     private int[] riichiDiscardIndexBySeat = new int[]{-1, -1, -1, -1};
     private long[] bankLeft = new long[4];
+    private long[] deadline = new long[]{-1, -1, -1, -1};
+    private long receiveAtMs = System.currentTimeMillis();
 
     private final BlockPos tablePos;
     private boolean handMakeUp = true;
@@ -196,6 +198,10 @@ public class MahjongMenu extends AbstractContainerMenu {
             this.bankLeft[i] = buf.readLong();
         }
 
+        for(int i=0;i<4;i++){
+            this.deadline[i] = buf.readLong();
+        }
+
         boolean winGameEnd = buf.readBoolean();
         if(winGameEnd){
             this.lastWinSeat = buf.readInt();
@@ -339,6 +345,10 @@ public class MahjongMenu extends AbstractContainerMenu {
 
     public boolean getMyCallPending(){ return myCallPending; }
 
+    public long[] getDeadline(){ return deadline; }
+
+    public long getReceiveAtMs(){ return receiveAtMs; }
+
     public void setGameState(MahjongGame.GameState state) { this.state = state;}
 
     public void setHandMakeUp(boolean handMakeUp)   { this.handMakeUp = handMakeUp; }
@@ -463,7 +473,11 @@ public class MahjongMenu extends AbstractContainerMenu {
         System.arraycopy(uuids, 0, seatUuids, 0, 4);
     }
 
-    public void setBankLeft(long[] bankLeft) { this.bankLeft = bankLeft; }
+    public void setTimeLeft(long[] bankLeft, long[] deadline) {
+        this.bankLeft = bankLeft;
+        this.deadline = deadline;
+        this.receiveAtMs = System.currentTimeMillis();
+    }
 
     // 나중에 거리 추가함 이라고 ai가 말했어
     @Override

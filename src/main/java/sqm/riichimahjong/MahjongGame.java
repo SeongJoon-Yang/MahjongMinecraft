@@ -2565,7 +2565,9 @@ public class MahjongGame {
         long remaining = deadlineBySeat[seat] - serverTick;
         RiichiMahjong.LOGGER.info("tick : {}, deadline : {}, remaining : {}",serverTick, deadlineBySeat[seat], remaining);
         RiichiMahjong.LOGGER.info("bankLeft(before) : {}",bankLeft[seat]);
-        bankLeft[seat] = Math.max(0, Math.min(bankLeft[seat],remaining));
+        long left = Math.max(0, Math.min(bankLeft[seat],remaining));
+        RiichiMahjong.LOGGER.info("bankLeft(calculating) : {}",left);
+        bankLeft[seat] = ((left + 19) / 20) * 20;
         RiichiMahjong.LOGGER.info("bankLeft(after) : {}",bankLeft[seat]);
         deadlineBySeat[seat] = -1;
     }
@@ -2587,6 +2589,14 @@ public class MahjongGame {
 
     private long newDeadline(int seat){
         return autoPlay[seat] ? serverTick : serverTick + bankLeft[seat] + BASE_TURN_TICKS;
+    }
+
+    private static int[] readIntArray(CompoundTag tag, String key, int size, int defaultValue){
+        int[] arr = tag.getIntArray(key);
+        if(arr.length == size) return arr;
+        int[] fallback = new int[size];
+        java.util.Arrays.fill(fallback, defaultValue);
+        return fallback;
     }
 
     public long[] getTurnDeadline(){

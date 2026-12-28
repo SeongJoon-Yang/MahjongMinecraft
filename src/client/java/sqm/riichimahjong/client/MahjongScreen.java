@@ -812,6 +812,23 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         int lineY = (handStartY + py(140)) / 2;
         guiGraphics.fill(startX, lineY, startX+this.imageWidth, lineY+1, 0x66FFFFFF);
 
+        if(mySeat == this.menu.getTurnOrder()){
+            long elapsedTicks = (System.currentTimeMillis() - this.menu.getReceiveAtMs()) / 50;   // 50ms = 1틱
+            long remaining = Math.max(0, this.menu.getDeadline()[mySeat] - elapsedTicks);
+            long bank = this.menu.getBankLeft()[mySeat];
+            long baseLeft = Math.max(0, remaining - bank);
+
+            RiichiMahjong.LOGGER.info("elapsedTicks : {}",elapsedTicks);
+            RiichiMahjong.LOGGER.info("time remaining : {}",remaining);
+            RiichiMahjong.LOGGER.info("bank : {}",bank);
+            RiichiMahjong.LOGGER.info("baseLeft : {}",baseLeft);
+
+            String drawTime = (bank == 0 ? "" : "" + ((bank + 19) / 20))
+                    + ((bank > 0 && baseLeft != 0) ? " + " : "")
+                    + (baseLeft > 0 ? "" + ((baseLeft + 19) / 20) : "");
+            drawTextAt(guiGraphics,drawTime,handStartX+sx(128),handStartY-sx(15),0xFFFFFF);
+        }
+
         buttonStartX = px(-15);
         buttonStartY = py(80);
 
