@@ -2,6 +2,7 @@ package sqm.riichimahjong;
 
 import net.fabricmc.api.ModInitializer;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -9,15 +10,13 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class RiichiMahjong implements ModInitializer {
 	public static final String MOD_ID = "riichi-mahjong";
@@ -58,32 +57,11 @@ public class RiichiMahjong implements ModInitializer {
 							return;
 						}
 
-						// 기존 코드
-						boolean callAvailable = game.canPon(0) || game.canDaiminkan(0) || !game.getChiOptionsForSeat(0).isEmpty() || game.canRon(0);
-						if(!callAvailable) {
-							game.clearCallState();
-							// 일단 여기서 사깡유국 생각할 것 같음
-							advanceDummyTurns(game, player, seat, false);
-						}else{	// 콜 가능할 때 로그 찍는 용
-							game.openCallWindow();
+						game.openCallWindow();
+						if(!game.hasPendingCall()){
+							game.clearCallWindow();
+							advanceDummyTurns(game, seat, false);
 						}
-
-						/*
-						// 새 코드(예정)
-						int canCallCount = 0;
-						for(int i=0;i<4;i++){
-							if(seat != i && game.canPon(i) || game.canDaiminkan(i) || !game.getChiOptionsForSeat(i).isEmpty() || game.canRon(i)){
-								canCallCount++;
-							}
-						}
-						if(canCallCount == 0){
-							game.clearCallState();
-							// 일단 여기서 사깡유국 생각할 것 같음
-							advanceDummyTurns(game, player, seat, false);	// 더미 턴도 누가 사람인지 알고 넘어가야 함!
-						}
-						game.setCanCallCount(canCallCount);
-						*/
-
 						RiichiMahjong.LOGGER.info("Call Window : {}",java.util.Arrays.toString(game.getCallChoices()));
 
 						saveData.setDirty();
@@ -112,28 +90,13 @@ public class RiichiMahjong implements ModInitializer {
 							return;
 						}
 
-						// 기존 코드
-						boolean callAvailable = game.canPon(0) || game.canDaiminkan(0) || !game.getChiOptionsForSeat(0).isEmpty() || game.canRon(0);
-						if(!callAvailable){
-							game.clearCallState();
-							advanceDummyTurns(game, player, seat, false);
-						}
-
-						/*
 						// 새 코드(예정)
-						int canCallCount = 0;
-						for(int i=0;i<4;i++){
-							if(seat != i && game.canPon(i) || game.canDaiminkan(i) || !game.getChiOptionsForSeat(i).isEmpty() || game.canRon(i)){
-								canCallCount++;
-							}
+						game.openCallWindow();
+						if(!game.hasPendingCall()){
+							game.clearCallWindow();
+							advanceDummyTurns(game, seat, false);
 						}
-						if(canCallCount == 0){
-							game.clearCallState();
-							// 일단 여기서 사깡유국 생각할 것 같음
-							advanceDummyTurns(game, player, seat, false);	// 더미 턴도 누가 사람인지 알고 넘어가야 함!
-						}
-						game.setCanCallCount(canCallCount);
-						*/
+						RiichiMahjong.LOGGER.info("Call Window : {}",java.util.Arrays.toString(game.getCallChoices()));
 
 						saveData.setDirty();
 						sendGameUpdateToAll(player,game);
@@ -157,6 +120,7 @@ public class RiichiMahjong implements ModInitializer {
 					boolean success = game.callPon(seat);
 					if (success) {
 						game.clearCallState();
+						game.clearCallWindow();
 						saveData.setDirty();
 						sendGameUpdateToAll(player,game);
 					}
@@ -181,6 +145,7 @@ public class RiichiMahjong implements ModInitializer {
 					boolean success = game.callChi(seat, idx1, idx2);
 					if (success) {
 						game.clearCallState();
+						game.clearCallWindow();
 						saveData.setDirty();
 						sendGameUpdateToAll(player,game);
 					}
@@ -200,6 +165,7 @@ public class RiichiMahjong implements ModInitializer {
 					if(success){
 						checkWinAndNotify(player, game); // 링샨 드로우 후 영상개화 가능성 체크
 						game.clearCallState();
+						game.clearCallWindow();
 						saveData.setDirty();
 						sendGameUpdateToAll(player,game);
 					}
@@ -257,12 +223,9 @@ public class RiichiMahjong implements ModInitializer {
 					if (seat == null) return;
 					boolean success = game.declareTsumo(seat);
 					if(success) {
-						player.sendSystemMessage(Component.literal("쯔모! " + game.calculateHan(seat) + "판"));
-						int fu = game.calculateFu(seat);
-						player.sendSystemMessage(Component.literal("부수: " + fu));
-						player.sendSystemMessage(Component.literal("역: " + String.join(", ", game.getYaku(seat))));
 						saveData.setDirty();
 						sendGameUpdateToAll(player,game);
+						sendWinGameUpdateToAll(player,game);
 					}
 				}
 			});
@@ -278,12 +241,10 @@ public class RiichiMahjong implements ModInitializer {
 					if (seat == null) return;
 					boolean success = game.declareRon(seat);
 					if(success) {
-						player.sendSystemMessage(Component.literal("론! " + game.calculateHan(seat) + "판"));
-						int fu = game.calculateFu(seat);
-						player.sendSystemMessage(Component.literal("부수: " + fu));
-						player.sendSystemMessage(Component.literal("역: " + String.join(", ", game.getYaku(seat))));
+						game.clearCallWindow();
 						saveData.setDirty();
 						sendGameUpdateToAll(player,game);
+						sendWinGameUpdateToAll(player,game);
 					}
 				}
 			});
@@ -312,12 +273,13 @@ public class RiichiMahjong implements ModInitializer {
 							game.setSelfCallPassed(true);
 						}
 						if(hasExternalCall){
+							game.clearCallWindow();
 							if(game.checkSuukaikanDraw()){
 								saveData.setDirty();
 								sendGameUpdateToAll(player,game);
 								return;
 							}
-							advanceDummyTurns(game, player, seat, false);
+							advanceDummyTurns(game, seat, false);
 						}
 						saveData.setDirty();
 						sendGameUpdateToAll(player,game);
@@ -352,12 +314,21 @@ public class RiichiMahjong implements ModInitializer {
 					Integer seat = game.getSeatOf(player.getUUID());
 					if(seat == null) return;
 
+					game.setCallNextRound(seat);
+					boolean[] callNextRound = game.getCallNextRound();
+					for(int i=0;i<4;i++){
+						// 유저가 앉아있는 자리인데 확인을 누르지 않은 경우
+						if(game.isSeatAssigned(i) && !callNextRound[i] && !game.getSeatAway()[i]){
+							return;
+						}
+					}
+
 					game.nextRound();
-					advanceDummyTurns(game,player,seat, true);
+					advanceDummyTurns(game, seat, true);
 
 					savedData.setDirty();
 					sendGameUpdateToAll(player,game);
-				}else if(game.isMatchOver()){
+				}else if(game != null && game.isMatchOver()){
 					RiichiMahjong.LOGGER.info("Match is over! minus score!");	// 토비 외의 경우가 있으면 바꿀 것!
 					for(int i=0;i<4;i++){
 						RiichiMahjong.LOGGER.info("seat {} score : {}",i,game.getScoreBySeat()[i]);
@@ -366,7 +337,7 @@ public class RiichiMahjong implements ModInitializer {
 			});
 		}));
 
-		ServerPlayNetworking.registerGlobalReceiver(ModPackets.DECLARE_KYUUSHU_PACKET,(((server, player, handler, buf, responseSender) -> {
+		ServerPlayNetworking.registerGlobalReceiver(ModPackets.DECLARE_KYUUSHU_PACKET,((server, player, handler, buf, responseSender) -> {
 			BlockPos tablePos = buf.readBlockPos();
 			server.execute(() -> {
 				MahjongSavedData savedData = MahjongSavedData.get(player.serverLevel());
@@ -381,9 +352,9 @@ public class RiichiMahjong implements ModInitializer {
 					}
 				}
 			});
-		})));
+		}));
 
-		ServerPlayNetworking.registerGlobalReceiver(ModPackets.MATCH_START_PACKET,((((server, player, handler, buf, responseSender) -> {
+		ServerPlayNetworking.registerGlobalReceiver(ModPackets.MATCH_START_PACKET,((server, player, handler, buf, responseSender) -> {
 			BlockPos tablePos = buf.readBlockPos();
 			server.execute(()->{
 				MahjongSavedData savedData = MahjongSavedData.get(player.serverLevel());
@@ -401,26 +372,56 @@ public class RiichiMahjong implements ModInitializer {
 					}
 				}
 			});
-		}))));
+		}));
 
-//		ServerPlayNetworking.registerGlobalReceiver(ModPackets.DEBUG_RESET_PACKET,((server, player, handler, buf, responseSender) -> {
-//			server.execute(() -> {
-//				if(!(player.containerMenu instanceof MahjongMenu menu)) return;
-//				BlockPos pos = menu.getTablePos();
-//				MahjongSavedData data = MahjongSavedData.get((ServerLevel) player.level());
-//				MahjongGame game = data.getGame(pos);
-//				if(game == null) return;
-//
-//				game.forceMatchOver();
-//				data.setDirty();
-//
-//				for(ServerPlayer p : server.getPlayerList().getPlayers()){
-//					if(p.containerMenu instanceof MahjongMenu m && m.getTablePos().equals(pos)){
-//						p.closeContainer();    // 화면이 닫히고 removed()가 불려요
-//					}
-//				}
-//			});
-//		}));
+		ServerPlayNetworking.registerGlobalReceiver(ModPackets.PENDING_CALL_PACKET,((server, player, handler, buf, responseSender) -> {
+			BlockPos tablePos = buf.readBlockPos();
+			CallChoice choice = buf.readEnum(CallChoice.class);
+			int chiIndex = buf.readInt();
+			server.execute(() -> {
+				MahjongSavedData saveData = MahjongSavedData.get(player.serverLevel());
+				MahjongGame game = saveData.getGame(tablePos);
+				if(game != null){
+					int seat = game.getSeatOf(player.getUUID());
+					if(seat < 0) return;	// 게임 좌석에 앉아있지 않은 경우
+					if(choice == CallChoice.NONE || choice == CallChoice.PENDING) return;	// none이나 pending을 보내면 거부하기
+					if(game.getCallChoices()[seat] != CallChoice.PENDING) return;	// CallChoice가 Pending이 아니면 넘김
+					if(choice == CallChoice.RON) { if(!game.canRon(seat)) return; }
+					else if(choice == CallChoice.PON) { if(!game.canPon(seat)) return; }
+					else if(choice == CallChoice.DAIMINKAN) { if(!game.canDaiminkan(seat)) return; }
+					else if(choice == CallChoice.CHI) {
+						if(chiIndex < 0 || chiIndex >= game.getChiOptionsForSeat(seat).size() || game.getChiOptionsForSeat(seat).isEmpty()) return;
+					}
+					game.setCallChoice(seat, choice, chiIndex);
+
+					CallChoice[] callChoices = game.getCallChoices();
+					for(int i=0;i<4;i++){
+						if(callChoices[i] == CallChoice.PENDING){
+							saveData.setDirty();
+							sendGameUpdate(player, game);
+							return;
+						}
+					}
+
+					boolean callResolved = game.resolveCalls();
+					if(!callResolved) advanceDummyTurns(game, seat, false);
+					saveData.setDirty();
+					sendGameUpdateToAll(player,game);
+					if(game.isGameEnd() && game.isWin()){
+						sendWinGameUpdateToAll(player,game);
+					}
+				}
+			});
+		}));
+
+		ServerTickEvents.END_WORLD_TICK.register(world -> {
+			if(world.getGameTime() % 5 != 0) return;	// 5틱에 한 번
+			tick(world);
+		});
+
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			MahjongGame.serverTick = server.getTickCount();
+		});
 	}
 
 	public static ResourceLocation id(String path) {
@@ -442,7 +443,6 @@ public class RiichiMahjong implements ModInitializer {
 		for(Tile t : game.getDiscarded()){
 			t.writeToBuf(responseBuf);
 		}
-		// 디버그용 나중에 수정될 수 있음
 		responseBuf.writeInt(4);
 		for(int seat=0;seat<4;seat++){
 			List<Tile> seatDiscarded = game.getDiscardedOfSeat(seat);
@@ -468,13 +468,6 @@ public class RiichiMahjong implements ModInitializer {
 		List<Tile> doraIndicators = game.getRevealedDoraIndicators();
 		responseBuf.writeInt(doraIndicators.size());
 		for(Tile t : doraIndicators) t.writeToBuf(responseBuf);
-		RiichiMahjong.LOGGER.info("뒷도라 전송됨? gameEnd={},win={},riichi={},개수={}",
-				game.isGameEnd(),game.isWin(),game.isRiichi(playerSeat),game.getRevealedUraDoraIndicators().size());
-		List<Tile> uraDoraIndicators = (game.isGameEnd() && game.isWin() && game.isRiichi(playerSeat))
-				? game.getRevealedUraDoraIndicators()
-				: new ArrayList<>();
-		responseBuf.writeInt(uraDoraIndicators.size());
-		for(Tile tile : uraDoraIndicators) tile.writeToBuf(responseBuf);
 
 		responseBuf.writeBoolean(game.isHandMakeUp());
 		responseBuf.writeBoolean(game.isGameEnd());
@@ -483,25 +476,11 @@ public class RiichiMahjong implements ModInitializer {
 		responseBuf.writeBoolean(game.isTsumo());
 		responseBuf.writeInt(game.getTurnOrder());
 		responseBuf.writeInt(game.getDealerSeat());
-		// responseBuf.writeInt(game.getCanCallCount());	// 일단 추가 안하고 주석처리
-		// responseBuf.writeint(game.getDeclareCallCount());	// 일단 추가 안하고 주석처리
-
-		responseBuf.writeInt(game.getWinSeat());
-		responseBuf.writeInt(game.getWinHan());
-		responseBuf.writeInt(game.getWinFu());
-		responseBuf.writeInt(game.getWinScores());
-		responseBuf.writeUtf(game.getWinLabel());
+		responseBuf.writeBoolean(game.getCallChoices()[playerSeat] == CallChoice.PENDING);
 
 		Tile winningTile = game.getWinningTile();
 		responseBuf.writeBoolean(winningTile != null);
 		if(winningTile != null) winningTile.writeToBuf(responseBuf);
-
-		List<Map.Entry<String,Integer>> entries = game.getYakuResultEntries(playerSeat);
-		responseBuf.writeInt(entries.size());
-		for(Map.Entry<String,Integer> e : entries){
-			responseBuf.writeUtf(e.getKey());
-			responseBuf.writeInt(e.getValue());
-		}
 
 		responseBuf.writeBoolean(game.canDeclareRiichi(playerSeat));
 		responseBuf.writeBoolean(game.canPon(playerSeat));
@@ -541,6 +520,21 @@ public class RiichiMahjong implements ModInitializer {
 			responseBuf.writeInt(settleScores[i]);
 		}
 
+		int[] riichiDiscardIndexBySeat = game.getRiichiDiscardIndexBySeat();
+		for(int i=0;i<4;i++){
+			responseBuf.writeInt(riichiDiscardIndexBySeat[i]);
+		}
+
+		long[] bankLeft = game.getBankLeft();
+		for(int i=0;i<4;i++){
+			responseBuf.writeLong(bankLeft[i]);
+		}
+
+		long[] deadline = game.getTurnDeadline();
+		for(int i=0;i<4;i++){
+			responseBuf.writeLong(Math.max(-1, deadline[i] - MahjongGame.serverTick));
+		}
+
 		ServerPlayNetworking.send(player, ModPackets.UPDATE_HAND_PACKET, responseBuf);
 	}
 
@@ -550,6 +544,80 @@ public class RiichiMahjong implements ModInitializer {
 		for(ServerPlayer p : actor.server.getPlayerList().getPlayers()){
 			if(p.containerMenu instanceof MahjongMenu m && m.getTablePos().equals(pos)){
 				sendGameUpdate(p, game);   // 안에서 받는 사람의 좌석으로 시점을 맞춰요
+			}
+		}
+	}
+
+	// 자동타패
+	private static void sendGameUpdateToAll(MinecraftServer server, BlockPos pos, MahjongGame game){
+		for(ServerPlayer p : server.getPlayerList().getPlayers()){
+			if(p.containerMenu instanceof MahjongMenu m && m.getTablePos().equals(pos)){
+				sendGameUpdate(p, game);   // 안에서 받는 사람의 좌석으로 시점을 맞춰요
+			}
+		}
+	}
+
+	public static void sendWinGameUpdate(ServerPlayer player, MahjongGame game){
+		FriendlyByteBuf responseBuf = PacketByteBufs.create();
+
+		int lastWinSeat = game.getWinSeat();
+		responseBuf.writeInt(lastWinSeat);
+
+		if(lastWinSeat < 0) return;
+
+		// 화료자 시점으로 변경
+		game.switchToSeat(lastWinSeat);
+
+		responseBuf.writeInt(game.getHand().size());
+		for(Tile tile : game.getHand()){
+			tile.writeToBuf(responseBuf);
+		}
+
+		responseBuf.writeInt(game.getMelds().size());
+		for(int i=0;i<game.getMelds().size();i++){
+			responseBuf.writeEnum(game.getMeldTypes().get(i));
+			List<Tile> meld = game.getMelds().get(i);
+			responseBuf.writeInt(meld.size());
+			for(Tile t : meld){
+				t.writeToBuf(responseBuf);
+			}
+		}
+
+		List<Tile> uraDoraIndicators = (game.isGameEnd() && game.isWin() && game.isRiichi(lastWinSeat))
+				? game.getRevealedUraDoraIndicators()
+				: new ArrayList<>();
+		responseBuf.writeInt(uraDoraIndicators.size());
+		for(Tile tile : uraDoraIndicators) tile.writeToBuf(responseBuf);
+
+		responseBuf.writeInt(game.getWinHan());
+		responseBuf.writeInt(game.getWinFu());
+		responseBuf.writeInt(game.getWinScores());
+		responseBuf.writeUtf(game.getWinLabel());
+
+		List<Map.Entry<String,Integer>> entries = game.getYakuResultEntries(lastWinSeat);
+		responseBuf.writeInt(entries.size());
+		for(Map.Entry<String,Integer> e : entries){
+			responseBuf.writeUtf(e.getKey());
+			responseBuf.writeInt(e.getValue());
+		}
+
+		ServerPlayNetworking.send(player, ModPackets.WIN_GAME_UPDATE_PACKET ,responseBuf);
+	}
+
+	private static void sendWinGameUpdateToAll(ServerPlayer actor, MahjongGame game){
+		if(!(actor.containerMenu instanceof MahjongMenu menu)) return;
+		BlockPos pos = menu.getTablePos();
+		for(ServerPlayer p : actor.server.getPlayerList().getPlayers()){
+			if(p.containerMenu instanceof MahjongMenu m && m.getTablePos().equals(pos)){
+				sendWinGameUpdate(p, game);
+			}
+		}
+	}
+
+	private static void sendWinGameUpdateToAll(MinecraftServer server, BlockPos pos, MahjongGame game){
+		for(ServerPlayer p : server.getPlayerList().getPlayers()){
+			if(p.containerMenu instanceof MahjongMenu m && m.getTablePos().equals(pos)){
+				sendWinGameUpdate(p,game);
 			}
 		}
 	}
@@ -565,7 +633,15 @@ public class RiichiMahjong implements ModInitializer {
 		}
 	}
 
-	private static void advanceDummyTurns(MahjongGame game, ServerPlayer player, int humanSeat, boolean dealTile){
+	protected static void proceesNextRound(MinecraftServer server, MahjongSavedData data, BlockPos pos, MahjongGame game, int seat){
+		game.nextRound();
+		advanceDummyTurns(game, seat, true);
+
+		data.setDirty();
+		sendGameUpdateToAll(server,pos,game);
+	}
+
+	private static void advanceDummyTurns(MahjongGame game, int humanSeat, boolean dealTile){
 		boolean skipDraw = dealTile;
 
 		while(!game.isGameEnd() && game.getTurnOrder() != humanSeat){
@@ -588,15 +664,11 @@ public class RiichiMahjong implements ModInitializer {
 			int lastIndex = game.getHandSizeOfSeat(seat) - 1;
 			game.discardTileAt(seat, lastIndex);
 
-			boolean callAvailable = game.canPon(humanSeat) || game.canChi(humanSeat)
-					|| game.canDaiminkan(humanSeat) || game.canRon(humanSeat);
-			RiichiMahjong.LOGGER.info("advanceDummyTurns: seat={}, turnOrder(after discard)={}, canChi(humanSeat)={}, callAvailable={}",
-					seat, game.getTurnOrder(), game.canChi(humanSeat), callAvailable);
-			if(callAvailable) {
-				game.openCallWindow();
+			game.openCallWindow();
+			if(game.hasPendingCall()){
 				return;
 			}
-			game.clearCallState();
+			game.clearCallWindow();
 		}
 
 		if(!game.isGameEnd() && game.getTurnOrder() == humanSeat && !skipDraw){
@@ -608,6 +680,97 @@ public class RiichiMahjong implements ModInitializer {
 			String label = "discarded : ";
 			for(Tile tile : discarded) label += tile.getTextureId() + " ";
 			RiichiMahjong.LOGGER.info(label);
+		}
+	}
+
+	private static void tick(ServerLevel world){
+		long now = MahjongGame.serverTick;
+		MinecraftServer server = world.getServer();
+		MahjongSavedData data = MahjongSavedData.get(world);
+		for(Map.Entry<BlockPos, MahjongGame> e : new ArrayList<>(data.getGames().entrySet())){
+			BlockPos pos = e.getKey();
+			MahjongGame game = e.getValue();
+
+			try {
+				if (game.getGameState() != MahjongGame.GameState.PLAYING) continue;
+				if (!game.hasAnyonePresent()) continue;
+				if (game.isGameEnd()) {
+					game.clearAllDeadlines();
+					continue;
+				}
+				boolean line = false;
+				long[] deadline = game.getTurnDeadline();
+				for (int i = 0; i < 4; i++) {
+					if (deadline[i] > 0 && now >= deadline[i]) {
+						line = true;
+						break;
+					}
+				}
+				if (!line) continue;
+
+				boolean[] seatAway = game.getSeatAway();
+
+				if (game.hasPendingCall()) {
+					CallChoice[] callChoices = game.getCallChoices();
+					int timeOverSeat = -1;
+					for (int i = 0; i < 4; i++) {
+						if (deadline[i] > 0 && now >= deadline[i] && callChoices[i] == CallChoice.PENDING) {
+							game.setCallChoice(i, CallChoice.PASS, -1);
+							RiichiMahjong.LOGGER.info("call has passed!");
+							RiichiMahjong.LOGGER.info("serverTick(now) : {}", now);
+							RiichiMahjong.LOGGER.info("seat : {}", i);
+							if(seatAway[i]) game.setAutoPlay(i,true);
+							timeOverSeat = i;
+						}
+					}
+					if (!game.hasPendingCall()) {
+						boolean callResolved = game.resolveCalls();
+						if (!callResolved) advanceDummyTurns(game, timeOverSeat, false);
+						data.setDirty();
+						sendGameUpdateToAll(server, pos, game);
+						if (game.isGameEnd() && game.isWin()) {
+							sendWinGameUpdateToAll(server, pos, game);
+						}
+					}
+				} else {
+					int turnSeat = game.getTurnOrder();
+					int handSize = 14 - 3 * game.getMelds().size();        // 문제 생길 수도 있음
+					if (deadline[turnSeat] > 0 && now >= deadline[turnSeat]) {
+						RiichiMahjong.LOGGER.info("deadline : {}, now : {}", deadline[turnSeat], now);
+						Tile discarded = game.discardTileAt(turnSeat, handSize - 1);
+						RiichiMahjong.LOGGER.info("discarded : {}, handSize : {}", discarded, handSize);
+						// ai가 쿠이카에 얘기해서 일단 넣어놓음
+						int tryDiscard = handSize - 2;
+						while (discarded == null && tryDiscard >= 0) {
+							discarded = game.discardTileAt(turnSeat, tryDiscard);
+							tryDiscard--;
+						}
+						game.setDeadlineBySeat(turnSeat, -1);
+						if (seatAway[turnSeat]) game.setAutoPlay(turnSeat, true);
+						RiichiMahjong.LOGGER.info("tile has discarded!");
+						RiichiMahjong.LOGGER.info("serverTick(now) : {}", now);
+						RiichiMahjong.LOGGER.info("seat : {}", turnSeat);
+						if (game.checkSuukaikanDraw()) {
+							data.setDirty();
+							sendGameUpdateToAll(server, pos, game);
+							return;
+						}
+
+						game.openCallWindow();
+						if (!game.hasPendingCall()) {
+							game.clearCallWindow();
+							advanceDummyTurns(game, turnSeat, false);
+						}
+						RiichiMahjong.LOGGER.info("Call Window : {}", java.util.Arrays.toString(game.getCallChoices()));
+
+						data.setDirty();
+						sendGameUpdateToAll(server, pos, game);
+					}
+				}
+			}catch(Exception ex){
+				RiichiMahjong.LOGGER.error("time tick error at {}", pos, ex);
+				game.clearAllDeadlines();
+			}
 		}
 	}
 }

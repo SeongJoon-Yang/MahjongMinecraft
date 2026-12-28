@@ -3,6 +3,7 @@ package sqm.riichimahjong;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -23,11 +24,20 @@ public class MahjongMenu extends AbstractContainerMenu {
     private List<List<Tile>> allDiscarded = new ArrayList<>();
     private final List<List<Tile>> melds = new ArrayList<>();
     private final List<MeldType> meldTypes = new ArrayList<>();
+
+    private final List<Tile> winnerHand = new ArrayList<>();
+    private final List<List<Tile>> winnerMelds = new ArrayList<>();
+    private final List<MeldType> winnerMeldTypes = new ArrayList<>();
+
     private final List<Tile> doraIndicatorPool = new ArrayList<>();
     private final List<Tile> uraDoraIndicatorPool = new ArrayList<>();
     private int[] scoreBySeat = new int[]{25000, 25000, 25000, 25000};
     private int[] settleScoreBySeat = new int[]{0, 0, 0, 0};
     private boolean[] isRiichi = new boolean[4];
+    private int[] riichiDiscardIndexBySeat = new int[]{-1, -1, -1, -1};
+    private long[] bankLeft = new long[4];
+    private long[] deadline = new long[]{-1, -1, -1, -1};
+    private long receiveAtMs = System.currentTimeMillis();
 
     private final BlockPos tablePos;
     private boolean handMakeUp = true;
@@ -37,13 +47,14 @@ public class MahjongMenu extends AbstractContainerMenu {
     private boolean isTsumo = false;
     private int turnOrder = 0;
     private int dealerSeat = 0;
-    // private int canCallCount = 0;   // 일단 추가 안하고 주석처리
-    // private int declareCallCount = 0;   // 일단 추가 안하고 주석처리
+    private boolean myCallPending = false;
     private int wallSize = 69;
     private int roundWind = 0;
     private boolean isFuriten = false;
-    private List<String> yaku;
-    private List<Integer> han;
+    // WIN_GAME_UPDATE_PACKET을 보냈을 때 null 상태로 오류가 나 추가
+    private List<String> yaku = new ArrayList<>();
+    private List<Integer> han = new ArrayList<>();
+
     private Tile winningTile = null;
     private int lastWinSeat = -1;
     private int lastWinHan = 0;
@@ -133,10 +144,6 @@ public class MahjongMenu extends AbstractContainerMenu {
         for(int i=0;i<doraCount;i++){
             this.doraIndicatorPool.add(Tile.readFromBuf(buf));
         }
-        int uraDoraCount = buf.readInt();
-        for(int i=0;i<uraDoraCount;i++){
-            this.uraDoraIndicatorPool.add(Tile.readFromBuf(buf));
-        }
 
         this.tablePos = buf.readBlockPos();
         this.handMakeUp = buf.readBoolean();
@@ -146,28 +153,10 @@ public class MahjongMenu extends AbstractContainerMenu {
         this.isTsumo = buf.readBoolean();
         this.turnOrder = buf.readInt();
         this.dealerSeat = buf.readInt();
-        // this.canCallCount = buf.readInt();   // 일단 추가 안하고 주석처리
-        // this.declareCallCount = buf.readInt();
-
-        this.lastWinSeat = buf.readInt();
-        this.lastWinHan = buf.readInt();
-        this.lastWinFu = buf.readInt();
-        this.lastWinScores = buf.readInt();
-        this.lastWinLabel = buf.readUtf();
+        this.myCallPending = buf.readBoolean();
 
         boolean hasWinningTile = buf.readBoolean();
         this.winningTile = hasWinningTile ? Tile.readFromBuf(buf) : null;
-
-        int yakuSize = buf.readInt();
-        List<Tile> ignore = null;   // 실수 방지용 메모라는데 뭔지 모르겠다. 실제로는 List<String> 사용하라고 하네
-        List<String> yakuList = new ArrayList<>();
-        List<Integer> yakuHanList = new ArrayList<>();
-        for(int i=0;i<yakuSize;i++){
-            yakuList.add(buf.readUtf());
-            yakuHanList.add(buf.readInt());
-        }
-        this.yaku = yakuList;
-        this.han = yakuHanList;
 
         this.canRiichi = buf.readBoolean();
         this.canPon = buf.readBoolean();
@@ -200,21 +189,71 @@ public class MahjongMenu extends AbstractContainerMenu {
         for(int i=0;i<4;i++){
             this.settleScoreBySeat[i] = buf.readInt();
         }
+
+        for(int i=0;i<4;i++){
+            this.riichiDiscardIndexBySeat[i] = buf.readInt();
+        }
+
+        for(int i=0;i<4;i++){
+            this.bankLeft[i] = buf.readLong();
+        }
+
+        for(int i=0;i<4;i++){
+            this.deadline[i] = buf.readLong();
+        }
+
+        boolean winGameEnd = buf.readBoolean();
+        if(winGameEnd){
+            this.lastWinSeat = buf.readInt();
+
+            if(lastWinSeat < 0) return;
+
+            int winnerHandSize = buf.readInt();
+            for(int i=0;i<winnerHandSize;i++){
+                this.winnerHand.add(Tile.readFromBuf(buf));
+            }
+
+            int winnerMeldSize = buf.readInt();
+            for(int i=0;i<winnerMeldSize;i++){
+                MeldType type = buf.readEnum(MeldType.class);
+                int tileCount = buf.readInt();
+                List<Tile> meld = new ArrayList<>();
+                for(int j=0;j<tileCount;j++){
+                    meld.add(Tile.readFromBuf(buf));
+                }
+                this.winnerMelds.add(meld);
+                this.winnerMeldTypes.add(type);
+            }
+
+            int uraDoraCount = buf.readInt();
+            for(int i=0;i<uraDoraCount;i++){
+                this.uraDoraIndicatorPool.add(Tile.readFromBuf(buf));
+            }
+
+            this.lastWinHan = buf.readInt();
+            this.lastWinFu = buf.readInt();
+            this.lastWinScores = buf.readInt();
+            this.lastWinLabel = buf.readUtf();
+
+            int yakuSize = buf.readInt();
+            for(int i=0;i<yakuSize;i++){
+                this.yaku.add(buf.readUtf());
+                this.han.add(buf.readInt());
+            }
+        }
     }
 
     public MahjongGame.GameState getGameState() { return state; }
 
-    public List<Tile> getPlayerHand(){
-        return playerHand;
-    }
+    public List<Tile> getPlayerHand(){ return playerHand; }
 
-    public List<Tile> getDiscardedTiles(){
-        return discardedTiles;
-    }
+    public List<Tile> getDiscardedTiles(){ return discardedTiles; }
 
-    public BlockPos getTablePos(){
-        return tablePos;
-    }
+    public List<Tile> getWinnerHand() { return winnerHand; }
+
+    public List<List<Tile>> getWinnerMelds() { return winnerMelds; }
+
+    public BlockPos getTablePos(){ return tablePos; }
 
     public List<String> getYaku() { return yaku; }
 
@@ -270,6 +309,10 @@ public class MahjongMenu extends AbstractContainerMenu {
 
     public int[] getSettleScoreBySeat() { return settleScoreBySeat; }
 
+    public int[] getRiichiDiscardIndexBySeat() { return riichiDiscardIndexBySeat; }
+
+    public long[] getBankLeft() { return bankLeft; }
+
     public boolean canTsumo(){ return canTsumo; }
 
     public boolean canRon(){ return canRon; }
@@ -300,6 +343,12 @@ public class MahjongMenu extends AbstractContainerMenu {
 
     public UUID getSeatUuid(int seat) { return seatUuids[seat]; }
 
+    public boolean getMyCallPending(){ return myCallPending; }
+
+    public long[] getDeadline(){ return deadline; }
+
+    public long getReceiveAtMs(){ return receiveAtMs; }
+
     public void setGameState(MahjongGame.GameState state) { this.state = state;}
 
     public void setHandMakeUp(boolean handMakeUp)   { this.handMakeUp = handMakeUp; }
@@ -318,13 +367,7 @@ public class MahjongMenu extends AbstractContainerMenu {
 
     public void setDealerSeat(int dealerSeat) { this.dealerSeat = dealerSeat; }
 
-    /*
-    // 일단 추가 안하고 주석처리
-    public void setCallCount(int canCallCount, int declareCallCount) {
-        this.canCallCount = canCallCount;
-        this.declareCallCount = declareCallCount;
-    }
-     */
+    public void setMyCallPending(boolean myCallPending) { this.myCallPending = myCallPending; }
 
     public void setYakuAndHan(List<String> yaku, List<Integer> han) {
         this.yaku = yaku;
@@ -350,6 +393,15 @@ public class MahjongMenu extends AbstractContainerMenu {
         meldTypes.addAll(newTypes);
     }
 
+    public void updateWinnerTiles(List<Tile> winnerHand, List<List<Tile>> newWinnersMelds, List<MeldType> newWinnersMeldTypes){
+        this.winnerHand.clear();
+        this.winnerHand.addAll(winnerHand);
+        winnerMelds.clear();
+        winnerMelds.addAll(newWinnersMelds);
+        winnerMeldTypes.clear();
+        winnerMeldTypes.addAll(newWinnersMeldTypes);
+    }
+
     public void updateWallSize(int wallSize){
         this.wallSize = wallSize;
     }
@@ -373,7 +425,10 @@ public class MahjongMenu extends AbstractContainerMenu {
         this.settleScoreBySeat = settleScores;
     }
 
-    public void updateRiichi(boolean[] isRiichi) { this.isRiichi = isRiichi; }
+    public void updateRiichi(boolean[] isRiichi, int[] riichiDiscardIndexBySeat){
+        this.isRiichi = isRiichi;
+        this.riichiDiscardIndexBySeat = riichiDiscardIndexBySeat;
+    }
 
     public void setCallOptions(boolean canRiichi, boolean canPon, boolean canDaiminkan,
                                List<List<Integer>> chiOptions,
@@ -398,6 +453,7 @@ public class MahjongMenu extends AbstractContainerMenu {
         this.lastWinScores = lastWinScores;
         this.lastWinLabel = lastWinLabel;
     }
+
     public void setWinningTile(Tile winningTile) { this.winningTile = winningTile; }
 
     public void setAbortiveDraw(boolean canDeclareKyuushu){
@@ -415,6 +471,12 @@ public class MahjongMenu extends AbstractContainerMenu {
     public void setLobby(int mySeat, UUID[] uuids){
         this.mySeat = mySeat;
         System.arraycopy(uuids, 0, seatUuids, 0, 4);
+    }
+
+    public void setTimeLeft(long[] bankLeft, long[] deadline) {
+        this.bankLeft = bankLeft;
+        this.deadline = deadline;
+        this.receiveAtMs = System.currentTimeMillis();
     }
 
     // 나중에 거리 추가함 이라고 ai가 말했어
@@ -437,9 +499,22 @@ public class MahjongMenu extends AbstractContainerMenu {
         ServerLevel level = (ServerLevel) player.level();
         MahjongSavedData data = MahjongSavedData.get(level);
         MahjongGame game = data.getGame(tablePos);
-        if(game != null && game.releaseSeat(player.getUUID())){   // 대기 상태에서만 true
-            data.setDirty();
-            LobbySync.broadcast(level,tablePos,game);
+        if(game != null){
+            RiichiMahjong.LOGGER.info("test for disconnected");
+            Integer seat = game.getSeatOf(player.getUUID());
+            if(seat != null) game.setSeatAway(seat, true);
+            RiichiMahjong.LOGGER.info("seatAway : {}",game.getSeatAway());
+            if(game.releaseSeat(player.getUUID())) {   // 대기 상태에서만 true
+                data.setDirty();
+                LobbySync.broadcast(level, tablePos, game);
+            }
+            // 귀찮아 나중에 관전자 추가할 때 0 말고 다른 거로 바꿔
+            // 지금은 어차피 관전자 못 들어오게 막아놨어
+            int paramSeat = seat != null ? seat : 0;
+            if(game.canProceedToNextRound(paramSeat)){
+                MinecraftServer server = level.getServer();
+                RiichiMahjong.proceesNextRound(server,data,tablePos,game,paramSeat);
+            }
         }
     }
 }

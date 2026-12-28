@@ -1,5 +1,6 @@
 package sqm.riichimahjong.client;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -10,11 +11,14 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import org.joml.Quaternionf;
 import sqm.riichimahjong.*;
 
@@ -108,6 +112,9 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
 
     private final float[] rotations = {0f, -90f, 180f, 90f};
 
+    private RemotePlayer fakeWinner;
+    private UUID fakeWinnerKey;
+
     public MahjongScreen(MahjongMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -185,16 +192,16 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             renderWaitingPage(guiGraphics);
         }
         if(state == MahjongGame.GameState.PLAYING) {
-            renderMahjongPage(guiGraphics, mouseX, mouseY, hand);
+            renderMahjongPage(guiGraphics, mouseX, mouseY, hand, mySeat);
 
             if (this.menu.isGameEnd()) {
                 guiGraphics.pose().pushPose();
                 guiGraphics.pose().translate(0, 0, 10);
 
                 if (resultPage == 0) {
-                    renderResultPage(guiGraphics, hand);
+                    renderResultPage(guiGraphics);
                 } else if (resultPage == 1) {
-                    renderSettleScorePage(guiGraphics);
+                    renderSettleScorePage(guiGraphics, mySeat);
                 } else {
                     renderMatchOverPage(guiGraphics);
                 }
@@ -202,9 +209,6 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                 guiGraphics.pose().popPose();
             }
         }
-
-        // 망겜 초기화용
-//        guiGraphics.fill(px(-10),py(-10),px(-5),py(-5),0xFFFFFFFF);
 
         // gui 디버깅용
 //        guiGraphics.fill(px(128), 0, px(128) + 1, this.height, 0xFFFF00FF);   // 가로 중심선
@@ -254,8 +258,9 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                     int optionY = py(70 + i * 18);
                     if (mouseX >= popupX && mouseX <= popupX + sx(80) && mouseY >= optionY && mouseY <= optionY + sx(16)) {
                         if (popupType == PopupType.CHI) {
-                            List<Integer> option = this.menu.getChiOptions().get(i);
-                            sendChiPacket(option.get(0), option.get(1));
+                            // List<Integer> option = this.menu.getChiOptions().get(i);
+                            // sendChiPacket(option.get(0), option.get(1));
+                            sendPendingCallPacket(CallChoice.CHI,i);
                         } else {
                             Tile tile = kanPopupTiles.get(i);
                             if (kanPopupIsKakan.get(i)) {
@@ -296,7 +301,8 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                     }
                     if (this.menu.canPon()) {
                         if (isWithinCallButton(mouseX, mouseY, x, callButtonStartY)) {
-                            sendPonPacket();
+                            // sendPonPacket();
+                            sendPendingCallPacket(CallChoice.PON,-1);
                             riichiMode = false;
                             return true;
                         }
@@ -306,7 +312,8 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                         if (isWithinCallButton(mouseX, mouseY, x, callButtonStartY)) {
                             List<List<Integer>> options = this.menu.getChiOptions();
                             if (options.size() == 1) {
-                                sendChiPacket(options.get(0).get(0), options.get(0).get(1));
+                                // sendChiPacket(options.get(0).get(0), options.get(0).get(1));
+                                sendPendingCallPacket(CallChoice.CHI,0);
                             } else {
                                 popupType = PopupType.CHI;
                             }
@@ -318,7 +325,8 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                     if (this.menu.canDaiminkan() || this.menu.canAnkan() || this.menu.canKakan()) {
                         if (isWithinCallButton(mouseX, mouseY, x, callButtonStartY)) {
                             if (this.menu.canDaiminkan()) {
-                                sendDaiminkanPacket();
+                                // sendDaiminkanPacket();
+                                sendPendingCallPacket(CallChoice.DAIMINKAN,-1);
                             } else {
                                 kanPopupTiles.clear();
                                 kanPopupIsKakan.clear();
@@ -358,14 +366,19 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                     }
                     if (this.menu.canRon()) {
                         if (isWithinCallButton(mouseX, mouseY, x, callButtonStartY)) {
-                            sendRonPacket();
+                            // sendRonPacket();
+                            sendPendingCallPacket(CallChoice.RON,-1);
                             return true;
                         }
                         x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                     }
                     if (isWithinCallButton(mouseX, mouseY, x, callButtonStartY)) {
                         riichiMode = false;
-                        sendPassPacket();
+                        if(this.menu.canPon() || this.menu.canChi() || this.menu.canDaiminkan() || this.menu.canRon()){
+                            sendPendingCallPacket(CallChoice.PASS,-1);
+                        }else{
+                            sendPassPacket();
+                        }
                         return true;
                     }
                 }
@@ -401,7 +414,6 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                                     if (!nextRoundSent) {
                                         nextRoundSent = true;
                                         sendNextRoundPacket();
-                                        resultPage = 0;
                                     }
                                 }
                             }
@@ -449,12 +461,6 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                 sendHandMakeUpPacket(!this.menu.isHandMakeUp());
             }
         }
-
-        // 망겜 초기화용
-//        if(mouseX >= px(-10) && mouseX <= px(-5) && mouseY >= py(-10) && mouseY <= py(-5)){
-//            ClientPlayNetworking.send(ModPackets.DEBUG_RESET_PACKET, PacketByteBufs.create());
-//            return true;
-//        }
 
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -658,9 +664,12 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         }
     }
 
-    private void renderMahjongPage(GuiGraphics guiGraphics, int mouseX, int mouseY, List<Tile> hand){
+    private void renderMahjongPage(GuiGraphics guiGraphics, int mouseX, int mouseY, List<Tile> hand, int mySeat){
         if(!this.menu.canRiichi()) riichiMode = false;
-        if(!this.menu.isGameEnd()) nextRoundSent = false;
+        if(!this.menu.isGameEnd()) {
+            nextRoundSent = false;
+            resultPage = 0;
+        }
         if(this.menu.isGameEnd()){
             if(!wasGameEnd){
                 resultShownAt = System.currentTimeMillis();
@@ -735,6 +744,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         drawText(guiGraphics,wallSize,128-this.font.width(wallSize)/2,100+3,0x666666);
 
         for(int seat=0;seat<allDiscarded.size();seat++){
+            int rel = (seat - mySeat + 4) % 4;
             List<Tile> discardedBySeat = allDiscarded.get(seat);
 
             int numberCount = 0;
@@ -761,7 +771,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
 
             guiGraphics.pose().pushPose();
             guiGraphics.pose().translate(centerX, centerY, 0);
-            guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(rotations[seat]));
+            guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(rotations[rel]));
             guiGraphics.pose().translate(-centerX, -centerY, 0);
 
             for(int i=0;i<discardedBySeat.size();i++){
@@ -786,9 +796,6 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             }while(scoreTemp != 0);
             if(isMinus) guiGraphics.blit(MINUS_DIGIT_TEXTURE,scoreX,scoreY,0,0,scoreTextureWidth,scoreTextureHeight,scoreTextureWidth,scoreTextureHeight);
 
-            guiGraphics.pose().popPose();
-            guiGraphics.pose().pushPose();
-
             boolean[] isRiichi = this.menu.isRiichi();
             if(isRiichi[seat]) guiGraphics.blit(new ResourceLocation("riichi-mahjong","textures/gui/riichi_stick.png"),
                     riichiX,riichiY,0,0,riichiTextureWidth,riichiTextureHeight,riichiTextureWidth,riichiTextureHeight);
@@ -804,6 +811,23 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         int startX = (this.width - this.imageWidth) / 2;
         int lineY = (handStartY + py(140)) / 2;
         guiGraphics.fill(startX, lineY, startX+this.imageWidth, lineY+1, 0x66FFFFFF);
+
+        if(mySeat == this.menu.getTurnOrder()){
+            long elapsedTicks = (System.currentTimeMillis() - this.menu.getReceiveAtMs()) / 50;   // 50ms = 1틱
+            long remaining = Math.max(0, this.menu.getDeadline()[mySeat] - elapsedTicks);
+            long bank = this.menu.getBankLeft()[mySeat];
+            long baseLeft = Math.max(0, remaining - bank);
+
+            RiichiMahjong.LOGGER.info("elapsedTicks : {}",elapsedTicks);
+            RiichiMahjong.LOGGER.info("time remaining : {}",remaining);
+            RiichiMahjong.LOGGER.info("bank : {}",bank);
+            RiichiMahjong.LOGGER.info("baseLeft : {}",baseLeft);
+
+            String drawTime = (bank == 0 ? "" : "" + ((bank + 19) / 20))
+                    + ((bank > 0 && baseLeft != 0) ? " + " : "")
+                    + (baseLeft > 0 ? "" + ((baseLeft + 19) / 20) : "");
+            drawTextAt(guiGraphics,drawTime,handStartX+sx(128),handStartY-sx(15),0xFFFFFF);
+        }
 
         buttonStartX = px(-15);
         buttonStartY = py(80);
@@ -832,9 +856,10 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         guiGraphics.fill(turnStartX-sx(2),turnStartY-sx(2),turnStartX+turnTextWidth+sx(2),turnStartY+sx(12), 0x66FFFFFF);
         drawText(guiGraphics,turnOrderText,230,10,0x000000);
 
-        boolean hasCallOption = this.menu.canDeclareKyuushu() || this.menu.canPon() || this.menu.canChi()
-                || this.menu.canDaiminkan() || this.menu.canAnkan() || this.menu.canKakan()
-                || this.menu.canRiichi() || this.menu.canTsumo() || this.menu.canRon();
+        // 여기 바꾸기 전까지 MahjongGame의 resolveCalls는 clearCallState도 함께 사용해야 함
+        boolean hasCallOption = this.menu.canDeclareKyuushu() || this.menu.canAnkan() || this.menu.canKakan()
+                || this.menu.canRiichi() || this.menu.canTsumo() || (this.menu.canPon() || this.menu.canChi()
+                || this.menu.canDaiminkan() || this.menu.canRon()) && this.menu.getMyCallPending();
 
         if(hasCallOption && !this.menu.isGameEnd()){
             callButtonStartX = px(100);
@@ -911,8 +936,9 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         drawDora(guiGraphics,px(-8),py(16));
     }
 
-    private void renderResultPage(GuiGraphics guiGraphics, List<Tile> hand){
+    private void renderResultPage(GuiGraphics guiGraphics){
         String winText;
+
         if(this.menu.isWin()){
             winText = this.menu.isTsumo() ? "쯔모" : "론";
         }else{
@@ -938,47 +964,60 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         drawTextAt(guiGraphics, winText, endCenterX, endCenterY, textColor);
 
         if(this.menu.isWin()) {
-            List<Tile> winningHand = new ArrayList<>(hand);
+            int winnerSeat = this.menu.getWinSeat();
+            List<Tile> winnerHand = new ArrayList<>(this.menu.getWinnerHand());     // 이렇게 써도 됨?
+            List<List<Tile>> winnerMelds = this.menu.getWinnerMelds();
 
-            int winningHandX = px(128) - (sx(TILE_WIDTH) * hand.size() + sx(5)) / 2;
+            int winningHandX = px(32);
             int winningHandY = py(15);
 
             Tile winningTile = this.menu.getWinningTile();
-            Tile separated = null;
+
             if (winningTile != null) {
-                for (int i = winningHand.size() - 1; i >= 0; i--) {
-                    Tile t = winningHand.get(i);
+                for (int i = winnerHand.size() - 1; i >= 0; i--) {
+                    Tile t = winnerHand.get(i);
                     if (t.equals(winningTile) && t.isRed() == winningTile.isRed()) {
-                        separated = winningHand.remove(i);
+                        winnerHand.remove(i);
                         break;
                     }
                 }
             }
 
-            for(int i=0;i<winningHand.size();i++){
-                Tile t = winningHand.get(i);
+            for(int i=0;i<winnerHand.size();i++){
+                Tile t = winnerHand.get(i);
                 guiGraphics.blit(getTileTexture(t),winningHandX + sx(TILE_WIDTH) * i, winningHandY, 0, 0, sx(TILE_WIDTH),sx(TILE_HEIGHT),sx(TILE_WIDTH),sx(TILE_HEIGHT));
             }
-            if(separated != null) {
-                guiGraphics.blit(getTileTexture(separated), winningHandX + sx(TILE_WIDTH) * hand.size() + sx(5), winningHandY, 0, 0, sx(TILE_WIDTH), sx(TILE_HEIGHT), sx(TILE_WIDTH), sx(TILE_HEIGHT));
+            int meldTileCount = 0;
+            for(int i=0;i<winnerMelds.size();i++){
+                List<Tile> meld = winnerMelds.get(i);
+                for(int j=0;j<meld.size();j++){
+                    Tile tile = meld.get(j);
+                    guiGraphics.blit(getTileTexture(tile),winningHandX + sx(TILE_WIDTH) * (winnerHand.size() + meldTileCount) + sx(4),winningHandY, 0, 0, sx(TILE_WIDTH),sx(TILE_HEIGHT),sx(TILE_WIDTH),sx(TILE_HEIGHT));
+                    meldTileCount++;
+                }
+            }
+            // separated 버리고 winningTile 썼는데 이래도 됨?
+            if(winningTile != null) {
+                guiGraphics.blit(getTileTexture(winningTile), winningHandX + sx(TILE_WIDTH) * (winnerHand.size() + meldTileCount) + sx(8), winningHandY, 0, 0, sx(TILE_WIDTH), sx(TILE_HEIGHT), sx(TILE_WIDTH), sx(TILE_HEIGHT));
             }
 
             drawDora(guiGraphics,px(80),py(50));
             drawUraDora(guiGraphics,px(86),py(50));
 
-            LocalPlayer player = Minecraft.getInstance().player;
-            if(player != null){
+            LivingEntity winner = getWinnerEntity(winnerSeat);
+            // LocalPlayer player = Minecraft.getInstance().player;
+            if(winner != null){
                 // 지금 실제 자세 저장
-                float prevYBodyRot = player.yBodyRot;
-                float prevYRot = player.getYRot();
-                float prevXRot = player.getXRot();
-                float prevYHeadRot = player.yHeadRot;
+                float prevYBodyRot = winner.yBodyRot;
+                float prevYRot = winner.getYRot();
+                float prevXRot = winner.getXRot();
+                float prevYHeadRot = winner.yHeadRot;
 
                 // 그릴 때 고정값으로 덮어쓰기
-                player.yBodyRot = 180f;
-                player.setYRot(180f);
-                player.setXRot(0f);
-                player.yHeadRot = 180f;
+                winner.yBodyRot = 180f;
+                winner.setYRot(180f);
+                winner.setXRot(0f);
+                winner.yHeadRot = 180f;
 
                 int charX = px(32);
                 int charY = py(125);
@@ -989,14 +1028,14 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                         .rotateY((float) Math.toRadians(20));
 
                 InventoryScreen.renderEntityInInventory(
-                        guiGraphics, charX, charY, charScale, bodyRotation, null, player
+                        guiGraphics, charX, charY, charScale, bodyRotation, null, winner
                 );
 
                 // 그린 후 원래 자세로 복구
-                player.yBodyRot = prevYBodyRot;
-                player.setYRot(prevYRot);
-                player.setXRot(prevXRot);
-                player.yHeadRot = prevYHeadRot;
+                winner.yBodyRot = prevYBodyRot;
+                winner.setYRot(prevYRot);
+                winner.setXRot(prevXRot);
+                winner.yHeadRot = prevYHeadRot;
             }
         }
 
@@ -1055,7 +1094,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         }
     }
 
-    private void renderSettleScorePage(GuiGraphics guiGraphics){
+    private void renderSettleScorePage(GuiGraphics guiGraphics, int mySeat){
         guiGraphics.fill(tableX, tableY, tableX + tableW, tableY + tableH, 0xCC000000);
 
         int scoreOffset = sx(48);
@@ -1068,6 +1107,8 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         boolean isScoreMinus, isSettleScoreMinus;
 
         for(int seat=0;seat<4;seat++){
+            int rel = (seat - mySeat + 4) % 4;
+
             scoreTemp = scoreBySeat[seat];
             settleScoreTemp = settleScoreBySeat[seat];
             scoreCount = 0;
@@ -1082,7 +1123,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                 settleScoreTemp = 0;
             }
 
-            switch(seat){
+            switch(rel){
                 case 1 ->{
                     scorePanelX = px(128) + scoreOffset;
                     scorePanelY = py(100) - scorePanelH / 2;
@@ -1174,7 +1215,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                     ,settleScoreX,settleScoreY,0,0,scoreTextureWidth,scoreTextureHeight,scoreTextureWidth,scoreTextureHeight);
         }
 
-        confirmText = "확인";
+        confirmText = nextRoundSent ? "대기 중..." : "확인";
         confirmWidth = textW(confirmText);
         confirmButtonX = panelX + sx(244) - confirmWidth;
         confirmButtonY = py(180);
@@ -1260,9 +1301,31 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         }
 
         if(hasElapsed(delay)) {
-            guiGraphics.fill(confirmButtonX - sx(5), confirmButtonY - sx(4), confirmButtonX + confirmWidth + sx(5), confirmButtonY + sx(12), 0xCC000000);
+            if(!nextRoundSent) {
+                guiGraphics.fill(confirmButtonX - sx(5), confirmButtonY - sx(4), confirmButtonX + confirmWidth + sx(5), confirmButtonY + sx(12), 0xCC000000);
+            }
             drawTextAt(guiGraphics, confirmText, confirmButtonX, confirmButtonY, nextRoundSent ? 0x888888 : 0xFFFFFF);
         }
+    }
+
+    private LivingEntity getWinnerEntity(int winnerSeat){
+        UUID winnerUUID = this.menu.getSeatUuid(winnerSeat);
+
+        if(winnerUUID != null && this.minecraft.level != null){
+            Player winner = this.minecraft.level.getPlayerByUUID(winnerUUID);
+            if(winner != null) return winner;
+        }
+
+        UUID key = winnerUUID != null ? winnerUUID : DUMMY_UUIDS[winnerSeat];
+        if(fakeWinner == null || !key.equals(fakeWinnerKey)){
+            PlayerInfo info = this.minecraft.getConnection() != null
+                    ? this.minecraft.getConnection().getPlayerInfo(key) : null;
+            GameProfile profile = info != null ? info.getProfile()
+                    : new GameProfile(key, getSeatName(winnerSeat));
+            fakeWinner = new RemotePlayer(this.minecraft.level, profile);
+            fakeWinnerKey = key;
+        }
+        return fakeWinner;
     }
 
     private PlayerInfo getSeatInfo(int seat){
@@ -1374,5 +1437,13 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         FriendlyByteBuf buf = PacketByteBufs.create();
         buf.writeBlockPos(this.menu.getTablePos());
         ClientPlayNetworking.send(ModPackets.MATCH_START_PACKET, buf);
+    }
+
+    private void sendPendingCallPacket(CallChoice callChoice, int chiIndex){
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        buf.writeBlockPos(this.menu.getTablePos());
+        buf.writeEnum(callChoice);
+        buf.writeInt(chiIndex);     // chi가 아닌 경우 -1을 보냄
+        ClientPlayNetworking.send(ModPackets.PENDING_CALL_PACKET, buf);
     }
 }

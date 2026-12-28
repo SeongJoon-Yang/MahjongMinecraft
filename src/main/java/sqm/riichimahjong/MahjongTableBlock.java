@@ -33,15 +33,6 @@ public class MahjongTableBlock extends Block {
             ServerLevel serverLevel = (ServerLevel) level;
             MahjongSavedData savedData = MahjongSavedData.get(serverLevel);
 
-            // ===== 임시 디버그 코드: 한 번 실행 후 반드시 삭제 =====
-            // 나중에 실제 서버에서도 잘 작동하는지 확인하고 이상하게 돌아가면 이거 다시 켜야 함
-//            MahjongGame debugGame = savedData.getGame(pos);
-//            if (debugGame != null) {
-//                debugGame.matchOverTester(true);
-//                savedData.setDirty();
-//            }
-            // ===== 여기까지 삭제 =====
-
 //            MahjongGame game = RiichiMahjong.ACTIVE_GAMES.computeIfAbsent(pos, p -> new MahjongGame());
             MahjongGame game = savedData.getGame(pos);
             if(game == null || game.isMatchOver()){
@@ -50,9 +41,20 @@ public class MahjongTableBlock extends Block {
             }
             final MahjongGame finalGame = game;
 
+            // 관전자 시점 만들기 전까지 입장 거부 처리
             int seat = finalGame.assignSeat(player.getUUID());
-            final int finalSeat = seat < 0 ? -1 : seat;
+            final int finalSeat = seat; // seat < 0 ? 0 : seat; // -1로 할지 0으로 할지 고민해보기
+
+            if(finalSeat < 0){
+                player.sendSystemMessage(Component.literal("게임 진행 중이라 자리에 앉을 수 없습니다!"));
+                return InteractionResult.SUCCESS;
+            }
+
             finalGame.switchToSeat(finalSeat);
+
+            finalGame.setSeatAway(seat, false);
+            RiichiMahjong.LOGGER.info("seatAway : {}",game.getSeatAway());
+            finalGame.setAutoPlay(seat, false);
 
             List<Tile> playerHand = game.getHand();
             List<Tile> discardedTiles = game.getDiscarded();
@@ -76,6 +78,8 @@ public class MahjongTableBlock extends Block {
 
                 @Override
                 public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buf) {
+                    int playerSeat = finalGame.getSeatOf(player.getUUID());
+
                     buf.writeEnum(finalGame.getGameState());
                     buf.writeInt(playerHand.size());
                     for (Tile tile : playerHand) {
@@ -111,11 +115,6 @@ public class MahjongTableBlock extends Block {
                     List<Tile> doraIndicators = finalGame.getRevealedDoraIndicators();
                     buf.writeInt(doraIndicators.size());
                     for(Tile t : doraIndicators) t.writeToBuf(buf);
-                    List<Tile> uraDoraIndicators = (finalGame.isGameEnd() && finalGame.isWin() && finalGame.isRiichi(finalSeat))
-                            ? finalGame.getRevealedUraDoraIndicators()
-                            : new ArrayList<>();
-                    buf.writeInt(uraDoraIndicators.size());
-                    for(Tile t: uraDoraIndicators) t.writeToBuf(buf);
 
                     buf.writeBlockPos(pos);
                     buf.writeBoolean(finalGame.isHandMakeUp());
@@ -125,25 +124,11 @@ public class MahjongTableBlock extends Block {
                     buf.writeBoolean(finalGame.isTsumo());
                     buf.writeInt(finalGame.getTurnOrder());
                     buf.writeInt(finalGame.getDealerSeat());
-                    // buf.writeInt(finalGame.getCanCallCount());	// 일단 추가 안하고 주석처리
-                    // buf.writeint(finalGame.getDeclareCallCount());	// 일단 추가 안하고 주석처리
-
-                    buf.writeInt(finalGame.getWinSeat());
-                    buf.writeInt(finalGame.getWinHan());
-                    buf.writeInt(finalGame.getWinFu());
-                    buf.writeInt(finalGame.getWinScores());
-                    buf.writeUtf(finalGame.getWinLabel());
+                    buf.writeBoolean(finalGame.getCallChoices()[playerSeat] == CallChoice.PENDING);
 
                     Tile winningTile = finalGame.getWinningTile();
                     buf.writeBoolean(winningTile != null);
                     if(winningTile != null) winningTile.writeToBuf(buf);
-
-                    List<Map.Entry<String,Integer>> entries = finalGame.getYakuResultEntries(finalSeat);
-                    buf.writeInt(entries.size());
-                    for(Map.Entry<String,Integer> e : entries){
-                        buf.writeUtf(e.getKey());
-                        buf.writeInt(e.getValue());
-                    }
 
                     buf.writeBoolean(finalGame.canDeclareRiichi(finalSeat));
                     buf.writeBoolean(finalGame.canPon(finalSeat));
@@ -181,6 +166,68 @@ public class MahjongTableBlock extends Block {
                     int[] settleScores = finalGame.getSettleScoreBySeat();
                     for(int i=0;i<4;i++){
                         buf.writeInt(settleScores[i]);
+                    }
+
+                    int[] riichiDiscardIndexBySeat = finalGame.getRiichiDiscardIndexBySeat();
+                    for(int i=0;i<4;i++){
+                        buf.writeInt(riichiDiscardIndexBySeat[i]);
+                    }
+
+                    long[] bankLeft = finalGame.getBankLeft();
+                    for(int i=0;i<4;i++){
+                        buf.writeLong(bankLeft[i]);
+                    }
+
+                    long[] deadline = finalGame.getTurnDeadline();
+                    for(int i=0;i<4;i++){
+                        buf.writeLong(Math.max(-1, deadline[i] - MahjongGame.serverTick));
+                    }
+
+                    boolean winGameEnd = finalGame.isGameEnd() && finalGame.isWin();
+                    buf.writeBoolean(winGameEnd);
+                    if(winGameEnd){
+                        // 패킷을 보내도 의도한 대로 작동하지 않음
+                        // RiichiMahjong.sendWinGameUpdate(player,finalGame);
+
+                        int lastWinSeat = finalGame.getWinSeat();
+                        buf.writeInt(lastWinSeat);
+
+                        if(lastWinSeat < 0) return;
+
+                        finalGame.switchToSeat(lastWinSeat);
+
+                        buf.writeInt(finalGame.getHand().size());
+                        for(Tile tile : finalGame.getHand()){
+                            tile.writeToBuf(buf);
+                        }
+
+                        buf.writeInt(finalGame.getMelds().size());
+                        for(int i=0;i<finalGame.getMelds().size();i++){
+                            buf.writeEnum(finalGame.getMeldTypes().get(i));
+                            List<Tile> meld = finalGame.getMelds().get(i);
+                            buf.writeInt(meld.size());
+                            for(Tile t : meld){
+                                t.writeToBuf(buf);
+                            }
+                        }
+
+                        List<Tile> uraDoraIndicators = (finalGame.isGameEnd() && finalGame.isWin() && finalGame.isRiichi(lastWinSeat))
+                                ? finalGame.getRevealedUraDoraIndicators()
+                                : new ArrayList<>();
+                        buf.writeInt(uraDoraIndicators.size());
+                        for(Tile tile : uraDoraIndicators) tile.writeToBuf(buf);
+
+                        buf.writeInt(finalGame.getWinHan());
+                        buf.writeInt(finalGame.getWinFu());
+                        buf.writeInt(finalGame.getWinScores());
+                        buf.writeUtf(finalGame.getWinLabel());
+
+                        List<Map.Entry<String,Integer>> entries = finalGame.getYakuResultEntries(lastWinSeat);
+                        buf.writeInt(entries.size());
+                        for(Map.Entry<String,Integer> e : entries){
+                            buf.writeUtf(e.getKey());
+                            buf.writeInt(e.getValue());
+                        }
                     }
                 }
             });
