@@ -52,12 +52,18 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             UUID.fromString("00000000-0000-0000-0000-000000000004")
     };
 
+    // 게임 타입으로 바꾸는 게 더 좋을듯?
+    private static final Component GAME_TITLE = Component.translatable("gui.riichi-mahjong.game_title");
+    private static final Component START = Component.translatable("gui.riichi-mahjong.start");
+
+    /*
     private static final String[] DUMMY_NAMES = {
             "더미1",
             "더미2",
             "더미3",
             "더미4"
     };
+    */
 
     private static final long SCORE_APPLY_DELAY = 2000;   // 점수 반영
     private static final long NEXT_BUTTON_DELAY  = 2000;   // 다음 버튼
@@ -164,7 +170,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         float centerY = tPanelY + size / 2f;
         int inset = sx(1);
 
-        String[] seatWind = {"동","남","서","북"};
+        String[] seatWind = {"east","south","west","north"};
         int windBox = sx(18);
         int windX = tPanelX + inset;
         int windY = tPanelY + size - inset - windBox;
@@ -179,11 +185,12 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(rotations[rel]));
             guiGraphics.pose().translate(-centerX, -centerY, 0);
 
-            int seatWindWidth = textW(seatWind[seat]);
+            String wind = Component.translatable("gui.riichi-mahjong.seat_wind." + seatWind[seat]).getString();
+            int seatWindWidth = textW(wind);
 
             guiGraphics.fill(windX,windY,windX + windBox,windY + windBox,0xFF595A61);
-            guiGraphics.fill(windX + sx(1),windY + sx(1),windX + windBox - sx(1),windY + windBox - sx(1),seatWind[seat].equals("동") ? 0xFFFF0000 : 0xFF000000);
-            drawTextAt(guiGraphics, seatWind[seat], windX + (windBox - seatWindWidth) / 2, windY + (windBox - sx(8)) / 2, seatWind[seat].equals("동") ? 0x000000 : 0xFFFFFF);
+            guiGraphics.fill(windX + sx(1),windY + sx(1),windX + windBox - sx(1),windY + windBox - sx(1),wind.equals("east") ? 0xFFFF0000 : 0xFF000000);
+            drawTextAt(guiGraphics, wind, windX + (windBox - seatWindWidth) / 2, windY + (windBox - sx(8)) / 2, wind.equals("east") ? 0x000000 : 0xFFFFFF);
 
             guiGraphics.pose().popPose();
         }
@@ -227,7 +234,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         if(this.menu.getGameState() == MahjongGame.GameState.WAITING){
             int mySeat = this.menu.getMySeat();
 
-            String gameTitle = "4인동풍전";
+            String gameTitle = GAME_TITLE.getString();
             int titleWidth = textW(gameTitle);
             int infoSize = sx(10);
             int infoX = px(128) + titleWidth / 2 + sx(8);
@@ -235,7 +242,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
 
             showInfo = mouseX >= infoX && mouseX <= infoX + infoSize && mouseY >= infoY && mouseY <= infoY + infoSize;
 
-            String startMahjongText = "시작";
+            String startMahjongText = START.getString();
             int startMahjongWidth = textW(startMahjongText);
             int startMahjongButtonX = px(128) - startMahjongWidth / 2;
             int startMahjongButtonY = py(190);
@@ -394,7 +401,8 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                 }
 
                 if (hasElapsed(delay)) {
-                    String confirmText = (resultPage == 0) ? "다음" : "확인";
+                    String confirmText = Component.translatable((resultPage == 0)
+                            ? "gui.riichi-mahjong.next" : "gui.riichi-mahjong.confirm").getString();
                     int confirmWidth = textW(confirmText);
                     int confirmButtonX = px(244) - confirmWidth;
                     int confirmButtonY = py(180);
@@ -550,18 +558,18 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
     }
 
     private void drawDora(GuiGraphics g, int startX, int startY){
-        drawDoraRow(g, "도라", this.menu.getDoraIndicatorPool(), startX, startY);
+        drawDoraRow(g, Component.translatable("yaku.riichi-mahjong.dora").getString(), this.menu.getDoraIndicatorPool(), startX, startY);
     }
 
     private void drawUraDora(GuiGraphics g, int startX, int startY){
-        drawDoraRow(g, "뒷도라", this.menu.getUraDoraIndicatorPool(), startX + 5 * sx(TILE_WIDTH), startY);
+        drawDoraRow(g, Component.translatable("yaku.riichi-mahjong.ura_dora").getString(), this.menu.getUraDoraIndicatorPool(), startX + 5 * sx(TILE_WIDTH), startY);
     }
 
     private void renderWaitingPage(GuiGraphics guiGraphics){
         int centerX = px(128);
         int centerY = py(100);
 
-        String gameTitle = "4인동풍전";
+        String gameTitle = GAME_TITLE.getString();
         int titleWidth = textW(gameTitle);
         int titleX = centerX - titleWidth / 2;
         int titleY = py(5);
@@ -619,7 +627,8 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                 PlayerFaceRenderer.draw(guiGraphics, getSeatSkin(seat), faceX, faceY, faceSize);
             }
 
-            String name = seatIsEmpty ? "빈 자리" : getSeatName(seat);
+            String name = seatIsEmpty ? Component.translatable("gui.riichi-mahjong.empty_seat").getString() : getSeatName(seat);
+            // String name = seatIsEmpty ? "빈 자리" : getSeatName(seat);
             int nameWidth = textW(name);
             while(nameWidth > sx(42)){
                 name = name.substring(0,name.length()-2);
@@ -634,12 +643,12 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         if(showInfo){
             List<String> ruleList = new ArrayList<>();
             int ruleBoxWidth = 0;
-            ruleList.add("시작 점수: 25000점");
-            ruleList.add("적도라: 3장");
-            ruleList.add("하코시타: 사용");
-            ruleList.add("구종구패: 있음");
-            ruleList.add("유국만관: 있음");
-            ruleList.add("텐파이료: 총 3000점");
+            ruleList.add(Component.translatable("gui.riichi-mahjong.rule.start_score").getString());
+            ruleList.add(Component.translatable("gui.riichi-mahjong.rule.aka_dora").getString());
+            ruleList.add(Component.translatable("gui.riichi-mahjong.rule.hakoshita").getString());
+            ruleList.add(Component.translatable("gui.riichi-mahjong.rule.kyuushu").getString());
+            ruleList.add(Component.translatable("gui.riichi-mahjong.rule.nagashi").getString());
+            ruleList.add(Component.translatable("gui.riichi-mahjong.rule.tenpai_fee").getString());
             for(String rule : ruleList){
                 int ruleWidth = textW(rule);
                 if(ruleWidth > ruleBoxWidth) ruleBoxWidth = ruleWidth;
@@ -654,7 +663,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         }
 
         if(this.menu.getMySeat() == 0) {
-            String startMahjongText = "시작";
+            String startMahjongText = START.getString();
             int startMahjongWidth = textW(startMahjongText);
             int startMahjongButtonX = px(128) - startMahjongWidth / 2;
             int startMahjongButtonY = py(190);
@@ -715,10 +724,12 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                 meldX += meldGroupGap;
             }
 
+            /*
             String meldText = "부른패";
             int meldTextWidth = textW(meldText);
             guiGraphics.fill(meldStartX-sx(2), handStartY-sx(17), meldStartX+meldTextWidth+sx(2), handStartY-sx(4), 0x66FFFFFF);
             drawTextAt(guiGraphics,meldText,meldStartX,handStartY-sx(15),0x000000);
+            */
         }
 
         List<List<Tile>> allDiscarded = this.menu.getAllDiscarded();
@@ -731,13 +742,14 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
 
         String round;
         switch(this.menu.getRoundWind()){
-            case 0 -> round = "동";
-            case 1 -> round = "남";
-            case 2 -> round = "서";
-            case 3 -> round = "북";
+            case 0 -> round = Component.translatable("gui.riichi-mahjong.round_wind.east").getString();
+            case 1 -> round = Component.translatable("gui.riichi-mahjong.round_wind.south").getString();
+            case 2 -> round = Component.translatable("gui.riichi-mahjong.round_wind.west").getString();
+            case 3 -> round = Component.translatable("gui.riichi-mahjong.round_wind.north").getString();
             default -> round = "??";
         }
-        round += (this.menu.getDealerSeat()+1) + "국";
+        // round += (this.menu.getDealerSeat()+1) + "국";
+        round = Component.translatable("gui.riichi-mahjong.round",round,this.menu.getDealerSeat() + 1).getString();
         drawText(guiGraphics,round,128-(this.font.width(round)/2),100-10,0x666666);
 
         String wallSize = this.menu.getWallSize() + "";
@@ -803,10 +815,12 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             guiGraphics.pose().popPose();
         }
 
+        /*
         String handText = "내 손패";
         int handTextWidth = textW(handText);
         guiGraphics.fill(handStartX-sx(2), handStartY-sx(17), handStartX+handTextWidth+sx(2), handStartY-sx(4), 0x66FFFFFF);
         drawTextAt(guiGraphics,handText,handStartX,handStartY-sx(15),0x000000);
+         */
 
         int startX = (this.width - this.imageWidth) / 2;
         int lineY = (handStartY + py(140)) / 2;
@@ -833,13 +847,13 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         buttonStartY = py(80);
 
         if(this.menu.isFuriten()){
-            String furitenString = "후리텐";
+            String furitenString = Component.translatable("gui.riichi-mahjong.furiten").getString();
             int furitenWidth = textW(furitenString);
             guiGraphics.fill(handStartX-furitenWidth-sx(7),handStartY+sx(3),handStartX-sx(3),handStartY+sx(15),0x66FF8855);
             drawTextAt(guiGraphics,furitenString,handStartX-furitenWidth-sx(5),handStartY+sx(5),0xFF5555);
         }
 
-        String makeUpText = "정리";
+        String makeUpText = Component.translatable("gui.riichi-mahjong.sort").getString();
         makeUpTextWidth = textW(makeUpText);
 
         int makeUpButtonColor = menu.isHandMakeUp() ? 0xFF48E317 : 0xFF999999;
@@ -848,7 +862,8 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         guiGraphics.fill(buttonStartX-sx(2), buttonStartY-sx(2), buttonStartX+makeUpTextWidth+sx(2), buttonStartY+sx(10), makeUpButtonColor);
         drawText(guiGraphics,makeUpText,-15,80,0x111111);
 
-        String turnOrderText = "턴 : " + this.menu.getTurnOrder();
+        // 나중에 글씨 말고 턴을 표시하는 방법 만들기
+        String turnOrderText = Component.translatable("gui.riichi-mahjong.turn",this.menu.getTurnOrder()).getString();
         int turnStartX = px(230);
         int turnStartY = py(10);
         int turnTextWidth = textW(turnOrderText);
@@ -868,40 +883,49 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             int x = callButtonStartX;
 
             if(riichiMode) {
-                drawCallButton(guiGraphics, x, callButtonStartY, "취소", mouseX, mouseY);
+                drawCallButton(guiGraphics, x, callButtonStartY,
+                        Component.translatable("gui.riichi-mahjong.call.cancel").getString(), mouseX, mouseY);
             }else {
                 if (this.menu.canDeclareKyuushu()) {
-                    drawCallButton(guiGraphics, x, callButtonStartY, "유국", mouseX, mouseY);
+                    drawCallButton(guiGraphics, x, callButtonStartY,
+                            Component.translatable("gui.riichi-mahjong.call.abort").getString(), mouseX, mouseY);
                     x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                 }
                 if (this.menu.canPon()) {
-                    drawCallButton(guiGraphics, x, callButtonStartY, "퐁", mouseX, mouseY);
+                    drawCallButton(guiGraphics, x, callButtonStartY,
+                            Component.translatable("gui.riichi-mahjong.call.pon").getString(), mouseX, mouseY);
                     x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                 }
                 if (this.menu.canChi()) {
-                    drawCallButton(guiGraphics, x, callButtonStartY, "치", mouseX, mouseY);
+                    drawCallButton(guiGraphics, x, callButtonStartY,
+                            Component.translatable("gui.riichi-mahjong.call.chi").getString(), mouseX, mouseY);
                     x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                 }
                 if (this.menu.canDaiminkan() || this.menu.canAnkan() || this.menu.canKakan()) {
-                    drawCallButton(guiGraphics, x, callButtonStartY, "깡", mouseX, mouseY);
+                    drawCallButton(guiGraphics, x, callButtonStartY,
+                            Component.translatable("gui.riichi-mahjong.call.kan").getString(), mouseX, mouseY);
                     x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                 }
                 if (this.menu.canRiichi()) {
                     if (!riichiMode) {
-                        drawCallButton(guiGraphics, x, callButtonStartY, "리치", mouseX, mouseY);
+                        drawCallButton(guiGraphics, x, callButtonStartY,
+                                Component.translatable("gui.riichi-mahjong.call.riichi").getString(), mouseX, mouseY);
                     }
                     x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                 }
                 if (this.menu.canTsumo()) {
-                    drawCallButton(guiGraphics, x, callButtonStartY, "쯔모", mouseX, mouseY);
+                    drawCallButton(guiGraphics, x, callButtonStartY,
+                            Component.translatable("gui.riichi-mahjong.tsumo").getString(), mouseX, mouseY);
                     x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                 }
                 if (this.menu.canRon()) {
-                    drawCallButton(guiGraphics, x, callButtonStartY, "론", mouseX, mouseY);
+                    drawCallButton(guiGraphics, x, callButtonStartY,
+                            Component.translatable("gui.riichi-mahjong.ron").getString(), mouseX, mouseY);
                     x += sx(CALL_BUTTON_WIDTH + CALL_BUTTON_GAP);
                 }
 
-                drawCallButton(guiGraphics, x, callButtonStartY, "패스", mouseX, mouseY);
+                drawCallButton(guiGraphics, x, callButtonStartY,
+                        Component.translatable("gui.riichi-mahjong.call.pass").getString(), mouseX, mouseY);
             }
         }
 
@@ -937,14 +961,21 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
     }
 
     private void renderResultPage(GuiGraphics guiGraphics){
-        String winText;
+        // String winText;
+        Component winComponent;
 
         if(this.menu.isWin()){
-            winText = this.menu.isTsumo() ? "쯔모" : "론";
+            // winText = this.menu.isTsumo() ? "쯔모" : "론";
+            winComponent = Component.translatable(this.menu.isTsumo() ?
+                    "gui.riichi-mahjong.tsumo" : "gui.riichi-mahjong.ron");
         }else{
             String reason = this.menu.getDrawReason();
-            winText = "유국! " + (reason != null && !reason.isEmpty() ? reason : "알 수 없는 이유") + "!";
+            Component reasonText = Component.translatable(reason != null && !reason.isEmpty() ?
+                    reason : "gui.riichi-mahjong.unknown_reason");
+            winComponent = Component.translatable("gui.riichi-mahjong.draw_message",reasonText.getString());
+            // winText = "유국! " + (reason != null && !reason.isEmpty() ? reason : "알 수 없는 이유") + "!";
         }
+        String winText = winComponent.getString();
         int textColor = this.menu.isWin() ? 0xFFD700 : 0xAAAAAA;
 
         int textWidth = textW(winText);
@@ -1042,10 +1073,12 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         if(this.menu.isWin() && !this.menu.getYaku().isEmpty()){
             int yakuCount = 0;
             for(String yaku : this.menu.getYaku()){
+                Component yakuComp = Component.translatable(yaku);
+
                 int yakuCX = px(170 - 80 + 85 * (yakuCount / 6));
                 int yakuCY = py(74 + 17 * (yakuCount % 6));
 
-                drawTextAt(guiGraphics,yaku,yakuCX,yakuCY,0xFFFFFF);
+                drawTextAt(guiGraphics,yakuComp.getString(),yakuCX,yakuCY,0xFFFFFF);
 
                 yakuCount++;
             }
@@ -1056,7 +1089,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             for(int han : this.menu.getHan()){
                 int hanX = px(170 - 40 + 85 * (hanCount / 6));
                 int hanY = py(74 + 17 * (hanCount % 6));
-                String hanText = han + "판";
+                String hanText = Component.translatable("gui.riichi-mahjong.han",han).getString();
 
                 drawTextAt(guiGraphics,hanText,hanX,hanY,0xFFFFFF);
 
@@ -1064,7 +1097,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             }
         }
 
-        confirmText = "다음";
+        confirmText = Component.translatable("gui.riichi-mahjong.next").getString();
         confirmWidth = textW(confirmText);
         confirmButtonX = panelX + sx(244) - confirmWidth;
         confirmButtonY = py(180);
@@ -1075,13 +1108,16 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             int han = this.menu.getWinHan();
             int fu = this.menu.getWinFu();
             int score = this.menu.getWinScores();
-            String label = this.menu.getWinLabel();
-            boolean isYakuman = label.equals("역만") || label.equals("더블역만") || label.endsWith("배 역만");
-            String line1 = isYakuman ? ""
-                    : han + "판 " + fu + "부";
+            String labelKey = this.menu.getWinLabel();
+            boolean isYakuman = labelKey.equals("label.riichi-mahjong.yakuman") || labelKey.equals("label.riichi-mahjong.double_yakuman")
+                    || labelKey.equals("label.riichi-mahjong.yakuman_n");
+
+            // n배 역만인 경우 %s배 역만으로 출력하기 때문에 han / 13 이라는 값을 넣음 문제 있는지 확인해야 함.
+            String label = labelKey.equals("label.riichi-mahjong.yakuman_n") ? Component.translatable(labelKey, han / 13).getString() : Component.translatable(labelKey).getString();
+            String line1 = isYakuman ? "" : Component.translatable("gui.riichi-mahjong.han_fu",han,fu).getString();
 
             int gap = sx(6);
-            int hanFuWidth = sx(this.font.width("99판 110부"));
+            int hanFuWidth = sx(this.font.width(Component.translatable("gui.riichi-mahjong.han_fu",99,110).getString()));
             int scoreWidth = sx(this.font.width("192000"));
 
             int scoreX = confirmButtonX - gap - gap - sx(this.font.width(Integer.toString(score)));
@@ -1215,7 +1251,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
                     ,settleScoreX,settleScoreY,0,0,scoreTextureWidth,scoreTextureHeight,scoreTextureWidth,scoreTextureHeight);
         }
 
-        confirmText = nextRoundSent ? "대기 중..." : "확인";
+        confirmText = Component.translatable(nextRoundSent ? "gui.riichi-mahjong.waiting" : "gui.riichi-mahjong.confirm").getString();
         confirmWidth = textW(confirmText);
         confirmButtonX = panelX + sx(244) - confirmWidth;
         confirmButtonY = py(180);
@@ -1283,7 +1319,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
             if(isScoreMinus) guiGraphics.blit(MINUS_DIGIT_TEXTURE,scoreResultX,scoreResultY,0,0,scoreTextureWidth,scoreTextureHeight,scoreTextureWidth,scoreTextureHeight);
         }
 
-        confirmText = "확인";
+        confirmText = Component.translatable("gui.riichi-mahjong.confirm").getString();
         confirmWidth = textW(confirmText);
         confirmButtonX = panelX + sx(244) - confirmWidth;
         confirmButtonY = py(180);
@@ -1338,7 +1374,7 @@ public class MahjongScreen extends AbstractContainerScreen<MahjongMenu> {
         PlayerInfo info = getSeatInfo(seat);
         if(info != null) return info.getProfile().getName();
         if(seat == this.menu.getMySeat()) return this.minecraft.player.getGameProfile().getName();
-        return DUMMY_NAMES[seat];
+        return Component.translatable("gui.riichi-mahjong.dummy",seat + 1).getString();
     }
 
     private ResourceLocation getSeatSkin(int seat){

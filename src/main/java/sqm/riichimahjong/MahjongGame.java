@@ -103,35 +103,35 @@ public class MahjongGame {
     private static final int MAX_KAN = 4;   // 기본값 4, 테스트 시에만 줄이기
 
     private static final Set<String> DOUBLE_YAKUMAN = Set.of(
-        "국사무쌍13면대기", "순정구련보등", "대사희"
+        "yaku.riichi-mahjong.kokushi_13", "yaku.riichi-mahjong.junsei_chuuren", "yaku.riichi-mahjong.daisuushii"
     );
 
     private static final Set<String> YAKUMAN_NAMES = Set.of(
-            "천화", "지화", "국사무쌍", "국사무쌍13면대기", "구련보등", "순정구련보등", "녹일색",
-            "자일색", "청노두", "대삼원", "대사희", "소사희", "쓰안커", "쓰깡즈"
+            "yaku.riichi-mahjong.tenhou", "yaku.riichi-mahjong.chiihou", "yaku.riichi-mahjong.kokushi", "yaku.riichi-mahjong.kokushi_13", "yaku.riichi-mahjong.chuuren", "yaku.riichi-mahjong.junsei_chuuren", "yaku.riichi-mahjong.ryuuiisou",
+            "yaku.riichi-mahjong.tsuuiisou", "yaku.riichi-mahjong.chinroutou", "yaku.riichi-mahjong.daisangen", "yaku.riichi-mahjong.daisuushii", "yaku.riichi-mahjong.shousuushii", "yaku.riichi-mahjong.suuankou", "yaku.riichi-mahjong.suukantsu"
     );
 
     private static final Map<String,Integer> HAN_CLOSED = Map.ofEntries(
-            Map.entry("리치", 1), Map.entry("더블리치", 2), Map.entry("일발", 1),
-            Map.entry("멘젠쯔모", 1), Map.entry("탕야오", 1), Map.entry("핑후", 1),
-            Map.entry("이페코", 1), Map.entry("량페코", 3), Map.entry("치또이", 2),
-            Map.entry("또이또이", 2), Map.entry("산안커", 2), Map.entry("삼색동순", 2),
-            Map.entry("삼색동각", 2), Map.entry("일기통관", 2), Map.entry("찬타", 2),
-            Map.entry("준찬타", 3), Map.entry("혼노두", 2), Map.entry("혼일색", 3),
-            Map.entry("청일색", 6), Map.entry("영상개화", 1), Map.entry("창강", 1),
-            Map.entry("해저로월", 1), Map.entry("하저로어", 1), Map.entry("산깡즈", 2),
-            Map.entry("역패:백", 1), Map.entry("역패:발", 1), Map.entry("역패:중", 1),
-            Map.entry("역패:장풍패",1), Map.entry("역패:자풍패",1)
+            Map.entry("yaku.riichi-mahjong.riichi", 1), Map.entry("yaku.riichi-mahjong.double_riichi", 2), Map.entry("yaku.riichi-mahjong.ippatsu", 1),
+            Map.entry("yaku.riichi-mahjong.menzen_tsumo", 1), Map.entry("yaku.riichi-mahjong.tanyao", 1), Map.entry("yaku.riichi-mahjong.pinfu", 1),
+            Map.entry("yaku.riichi-mahjong.iipeikou", 1), Map.entry("yaku.riichi-mahjong.ryanpeikou", 3), Map.entry("yaku.riichi-mahjong.chiitoitsu", 2),
+            Map.entry("yaku.riichi-mahjong.toitoi", 2), Map.entry("yaku.riichi-mahjong.sanankou", 2), Map.entry("yaku.riichi-mahjong.sanshoku_doujun", 2),
+            Map.entry("yaku.riichi-mahjong.sanshoku_doukou", 2), Map.entry("yaku.riichi-mahjong.ittsu", 2), Map.entry("yaku.riichi-mahjong.chanta", 2),
+            Map.entry("yaku.riichi-mahjong.junchan", 3), Map.entry("yaku.riichi-mahjong.honroutou", 2), Map.entry("yaku.riichi-mahjong.honitsu", 3),
+            Map.entry("yaku.riichi-mahjong.chinitsu", 6), Map.entry("yaku.riichi-mahjong.rinshan", 1), Map.entry("yaku.riichi-mahjong.chankan", 1),
+            Map.entry("yaku.riichi-mahjong.haitei", 1), Map.entry("yaku.riichi-mahjong.houtei", 1), Map.entry("yaku.riichi-mahjong.sankantsu", 2),
+            Map.entry("yaku.riichi-mahjong.yakuhai_haku", 1), Map.entry("yaku.riichi-mahjong.yakuhai_hatsu", 1), Map.entry("yaku.riichi-mahjong.yakuhai_chun", 1),
+            Map.entry("yaku.riichi-mahjong.yakuhai_round",1), Map.entry("yaku.riichi-mahjong.yakuhai_seat",1)
     );
 
     private static final Map<String,Integer> HAN_OPEN = Map.ofEntries(
-            Map.entry("탕야오", 1), Map.entry("또이또이", 2), Map.entry("산안커", 2),
-            Map.entry("삼색동순", 1), Map.entry("삼색동각", 2), Map.entry("일기통관", 1),
-            Map.entry("찬타", 1), Map.entry("준찬타", 2), Map.entry("혼노두", 2),
-            Map.entry("혼일색", 2), Map.entry("청일색", 5), Map.entry("영상개화", 1),
-            Map.entry("창강", 1), Map.entry("해저로월", 1), Map.entry("하저로어", 1),
-            Map.entry("산깡즈", 2), Map.entry("역패:백", 1), Map.entry("역패:발", 1),
-            Map.entry("역패:중", 1), Map.entry("역패:장풍패",1), Map.entry("역패:자풍패",1)
+            Map.entry("yaku.riichi-mahjong.tanyao", 1), Map.entry("yaku.riichi-mahjong.toitoi", 2), Map.entry("yaku.riichi-mahjong.sanankou", 2),
+            Map.entry("yaku.riichi-mahjong.sanshoku_doujun", 1), Map.entry("yaku.riichi-mahjong.sanshoku_doukou", 2), Map.entry("yaku.riichi-mahjong.ittsu", 1),
+            Map.entry("yaku.riichi-mahjong.chanta", 1), Map.entry("yaku.riichi-mahjong.junchan", 2), Map.entry("yaku.riichi-mahjong.honroutou", 2),
+            Map.entry("yaku.riichi-mahjong.honitsu", 2), Map.entry("yaku.riichi-mahjong.chinitsu", 5), Map.entry("yaku.riichi-mahjong.rinshan", 1),
+            Map.entry("yaku.riichi-mahjong.chankan", 1), Map.entry("yaku.riichi-mahjong.haitei", 1), Map.entry("yaku.riichi-mahjong.houtei", 1),
+            Map.entry("yaku.riichi-mahjong.sankantsu", 2), Map.entry("yaku.riichi-mahjong.yakuhai_haku", 1), Map.entry("yaku.riichi-mahjong.yakuhai_hatsu", 1),
+            Map.entry("yaku.riichi-mahjong.yakuhai_chun", 1), Map.entry("yaku.riichi-mahjong.yakuhai_round",1), Map.entry("yaku.riichi-mahjong.yakuhai_seat",1)
     );
 
     // 5 67 8910 1112 13
@@ -221,7 +221,8 @@ public class MahjongGame {
             for(int i=0;i<4;i++){
                 if(isNagashiMangan(i)) nagashi = true;
             }
-            drawReason = nagashi ? "유국만관" : "황패";
+            // drawReason = nagashi ? "유국만관" : "황패";
+            drawReason = nagashi ? "gui.riichi-mahjong.nagashi" : "gui.riichi-mahjong.exhaustive";
             if(!nagashi) settleDrawScores();
             settleNagashiMangan();
             checkMatchOver();
@@ -404,99 +405,99 @@ public class MahjongGame {
         List<String> yakuman = new ArrayList<>();
 
         if(isTenhou(seat)){
-            yakuman.add("천화");
+            yakuman.add("yaku.riichi-mahjong.tenhou");
         }else if(isChihou(seat)){
-            yakuman.add("지화");
+            yakuman.add("yaku.riichi-mahjong.chiihou");
         }
-        if(isKokushi(hand,seat)) yakuman.add(isKokushiJusanmen(hand,seat)?"국사무쌍13면대기":"국사무쌍");
-        if(isChuurenPoutou(seat)) yakuman.add(isJunseiChuurenPoutou(hand,seat)?"순정구련보등":"구련보등");
-        if(isRyuiisou()) yakuman.add("녹일색");
-        if(isTsuiisou()) yakuman.add("자일색");
-        if(isChinroutou()) yakuman.add("청노두");
-        if (isDaisangen(sangenpai)) yakuman.add("대삼원");
+        if(isKokushi(hand,seat)) yakuman.add(isKokushiJusanmen(hand,seat)?"yaku.riichi-mahjong.kokushi_13":"yaku.riichi-mahjong.kokushi");
+        if(isChuurenPoutou(seat)) yakuman.add(isJunseiChuurenPoutou(hand,seat)?"yaku.riichi-mahjong.junsei_chuuren":"yaku.riichi-mahjong.chuuren");
+        if(isRyuiisou()) yakuman.add("yaku.riichi-mahjong.ryuuiisou");
+        if(isTsuiisou()) yakuman.add("yaku.riichi-mahjong.tsuuiisou");
+        if(isChinroutou()) yakuman.add("yaku.riichi-mahjong.chinroutou");
+        if (isDaisangen(sangenpai)) yakuman.add("yaku.riichi-mahjong.daisangen");
         if(isDaisushi(kazehai)){
-            yakuman.add("대사희");
+            yakuman.add("yaku.riichi-mahjong.daisuushii");
         }else if(isShosushi(kazehai)){
-            yakuman.add("소사희");
+            yakuman.add("yaku.riichi-mahjong.shousuushii");
         }
-        if(isSuuankou(concealedGroups)) yakuman.add("쓰안커");
-        if(kanCountBySeat[seat] == 4) yakuman.add("쓰깡즈");
+        if(isSuuankou(concealedGroups)) yakuman.add("yaku.riichi-mahjong.suuankou");
+        if(kanCountBySeat[seat] == 4) yakuman.add("yaku.riichi-mahjong.suukantsu");
 
         if(!yakuman.isEmpty()) return yakuman;
 
         List<String> yaku = new ArrayList<>();
 
         if(isRiichiBySeat[seat]){
-            yaku.add(isDoubleRiichi[seat] ? "더블리치" : "리치");    // 지금은 플레이어가 나밖에 없어서 0으로 진행
-            if(ippatsuValidBySeat[seat]) yaku.add("일발");
+            yaku.add(isDoubleRiichi[seat] ? "yaku.riichi-mahjong.double_riichi" : "yaku.riichi-mahjong.riichi");    // 지금은 플레이어가 나밖에 없어서 0으로 진행
+            if(ippatsuValidBySeat[seat]) yaku.add("yaku.riichi-mahjong.ippatsu");
         }
 
-        if (isMenzenBySeat[seat] && isTsumo) yaku.add("멘젠쯔모");
+        if (isMenzenBySeat[seat] && isTsumo) yaku.add("yaku.riichi-mahjong.menzen_tsumo");
 
-        if (chiitoi) yaku.add("치또이");   // 칠대자
-        if (isToitoi()) yaku.add("또이또이");
-        if (isTanyao()) yaku.add("탕야오");
+        if (chiitoi) yaku.add("yaku.riichi-mahjong.chiitoitsu");   // 칠대자
+        if (isToitoi()) yaku.add("yaku.riichi-mahjong.toitoi");
+        if (isTanyao()) yaku.add("yaku.riichi-mahjong.tanyao");
 
-        if (isPinfu(tileBundle, seat)) yaku.add("핑후");
+        if (isPinfu(tileBundle, seat)) yaku.add("yaku.riichi-mahjong.pinfu");
 
         if (isChinitsu()){
-            yaku.add("청일색");
+            yaku.add("yaku.riichi-mahjong.chinitsu");
         } else if (isHonitsu()){
-            yaku.add("혼일색");
+            yaku.add("yaku.riichi-mahjong.honitsu");
         }
 
-        if (isBakaze()) yaku.add("역패:장풍패");
-        if (isJikaze(seat)) yaku.add("역패:자풍패");
+        if (isBakaze()) yaku.add("yaku.riichi-mahjong.yakuhai_round");
+        if (isJikaze(seat)) yaku.add("yaku.riichi-mahjong.yakuhai_seat");
 
         if (isShousangen(sangenpai)) {
-            yaku.add("소삼원");
+            yaku.add("yaku.riichi-mahjong.shousangen");
         } else {
-            if (isHaku(sangenpai[0])) yaku.add("역패:백");
-            if (isHatsu(sangenpai[1])) yaku.add("역패:발");
-            if (isChun(sangenpai[2])) yaku.add("역패:중");
+            if (isHaku(sangenpai[0])) yaku.add("yaku.riichi-mahjong.yakuhai_haku");
+            if (isHatsu(sangenpai[1])) yaku.add("yaku.riichi-mahjong.yakuhai_hatsu");
+            if (isChun(sangenpai[2])) yaku.add("yaku.riichi-mahjong.yakuhai_chun");
         }
 
         if (!chiitoi){
             if(isIttsuu(tileBundle)){
-                yaku.add("일기통관");
+                yaku.add("yaku.riichi-mahjong.ittsu");
             }
             if(isSanshokuDoujun(tileBundle)){
-                yaku.add("삼색동순");
+                yaku.add("yaku.riichi-mahjong.sanshoku_doujun");
             }
         }
 
         // 치또이 형태에서 준찬타 같이 붙음 근데 치또이 형태에서는 찬타/준찬타가 붙을 수 없다 혼노두는 붙을듯
         if(isHonroutou()){
-            yaku.add("혼노두");
+            yaku.add("yaku.riichi-mahjong.honroutou");
         }else if(!chiitoi) {
             if (isJunchan(tileBundle)) {
-                yaku.add("준찬타");
+                yaku.add("yaku.riichi-mahjong.junchan");
             } else if (isChanta(tileBundle)) {
-                yaku.add("찬타");
+                yaku.add("yaku.riichi-mahjong.chanta");
             }
         }
 
-        if (isSanankou(concealedGroups)) yaku.add("산안커");
+        if (isSanankou(concealedGroups)) yaku.add("yaku.riichi-mahjong.sanankou");
 
-        if(isSanshokuDokou(tileBundle)) yaku.add("삼색동각");
+        if(isSanshokuDokou(tileBundle)) yaku.add("yaku.riichi-mahjong.sanshoku_doukou");
 
         if(isMenzen(seat)) {
             if (isRyanpeiko(tileBundle)) {
-                yaku.add("량페코");
+                yaku.add("yaku.riichi-mahjong.ryanpeikou");
             } else if (isIipeiko(tileBundle)) {
-                yaku.add("이페코");
+                yaku.add("yaku.riichi-mahjong.iipeikou");
             }
         }
 
-        if (isRinshan) yaku.add("영상개화");
-        if (kanCountBySeat[seat] == 3) yaku.add("산깡즈");
+        if (isRinshan) yaku.add("yaku.riichi-mahjong.rinshan");
+        if (kanCountBySeat[seat] == 3) yaku.add("yaku.riichi-mahjong.sankantsu");
 
         // 창강은 4인용에서 "내가 아닌 다른 플레이어의 가깡 패로 론"이 가능해져야 실제로 트리거됩니다.
         // 지금은 isChankan 필드와 훅만 만들어두고, 실제 조건 연결은 4인용 확장 때 하시면 됩니다.
-        if (isChankan) yaku.add("창강");
+        if (isChankan) yaku.add("yaku.riichi-mahjong.chankan");
 
         if(wall.isEmpty()){
-            yaku.add(isTsumo ? "해저로월" : "하저로어");
+            yaku.add(isTsumo ? "yaku.riichi-mahjong.haitei" : "yaku.riichi-mahjong.houtei");
         }
 
         return yaku;
@@ -1934,9 +1935,9 @@ public class MahjongGame {
         int dora = countDora(all, getRevealedDoraIndicators());
         int aka = countAkaDora(all);
         int ura = isRiichiBySeat[seat] ? countDora(all, getRevealedUraDoraIndicators()) : 0;
-        if(dora > 0) result.add(Map.entry("도라",dora));
-        if(aka > 0) result.add(Map.entry("적도라",aka));
-        if(ura > 0) result.add(Map.entry("뒷도라",ura));
+        if(dora > 0) result.add(Map.entry("yaku.riichi-mahjong.dora",dora));
+        if(aka > 0) result.add(Map.entry("yaku.riichi-mahjong.aka_dora",aka));
+        if(ura > 0) result.add(Map.entry("yaku.riichi-mahjong.ura_dora",ura));
 
         return result;
     }
@@ -2009,7 +2010,8 @@ public class MahjongGame {
         gameEnd = true;
         win = false;
         dealerRepeats = true;
-        drawReason = "사깡유국";
+        // drawReason = "사깡유국";
+        drawReason = "gui.riichi-mahjong.suukaikan";
         return true;
     }
 
@@ -2491,14 +2493,14 @@ public class MahjongGame {
         if(!yaku.isEmpty() && YAKUMAN_NAMES.contains(yaku.get(0))){
             int count = 0;
             for(String y : yaku) count += DOUBLE_YAKUMAN.contains(y) ? 2 : 1;
-            return count == 1 ? "역만" : count == 2 ? "더블 역만" : count + "배 역만";
+            return count == 1 ? "label.riichi-mahjong.yakuman" : count == 2 ? "label.riichi-mahjong.double_yakuman" : "label.riichi-mahjong.yakuman_n";
         }
         int han = calculateHan(seat);
-        if(han >= 13) return "헤아림역만";
-        if(han >= 11) return "삼배만";
-        if(han >= 8)  return "배만";
-        if(han >= 6)  return "하네만";
-        if(han == 5 || calculateHandScore(seat) >= 2000)  return "만관";
+        if(han >= 13) return "label.riichi-mahjong.kazoe_yakuman";
+        if(han >= 11) return "label.riichi-mahjong.sanbaiman";
+        if(han >= 8)  return "label.riichi-mahjong.baiman";
+        if(han >= 6)  return "label.riichi-mahjong.haneman";
+        if(han == 5 || calculateHandScore(seat) >= 2000)  return "label.riichi-mahjong.mangan";
         return "";
     }
 
@@ -2790,7 +2792,8 @@ public class MahjongGame {
         gameEnd = true;
         win = false;
         dealerRepeats = true;
-        drawReason = "구종구패";
+        // drawReason = "구종구패";
+        drawReason = "gui.riichi-mahjong.kyuushu_kyuuhai";
         return true;
     }
 }
